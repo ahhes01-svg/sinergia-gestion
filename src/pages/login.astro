@@ -6,14 +6,14 @@ const restablecida = Astro.url.searchParams.has('restablecida');
 const next = Astro.url.searchParams.get('next') ?? '/';
 ---
 <AuthLayout titulo="Iniciar sesión">
-  <h1>Bienvenido</h1>
-  <p>Ingresa con tu usuario del instituto.</p>
+  <h1>Ingreso al sistema</h1>
+  <p>Usa el usuario que te asignó el administrador.</p>
   {salida && <div class="alert alert-info" style="margin-bottom:16px"><Icon name="info" />Cerraste sesión correctamente.</div>}
   {restablecida && <div class="alert alert-ok" style="margin-bottom:16px"><Icon name="circle-check" />Contraseña actualizada. Ya puedes ingresar.</div>}
   <div class="alert alert-error" id="login-error" style="margin-bottom:16px" hidden><Icon name="circle-alert" /><span></span></div>
   <form id="login" class="stack" novalidate data-next={next.startsWith('/') && !next.startsWith('//') ? next : '/'}>
     <div class="field" data-campo="identificador">
-      <label for="identificador">Usuario o correo electrónico</label>
+      <label for="identificador">Usuario o correo</label>
       <input class="input" id="identificador" name="identificador" autocomplete="username" required autofocus />
       <span class="error-msg">Ingresa tu usuario o correo.</span>
     </div>
@@ -27,8 +27,8 @@ const next = Astro.url.searchParams.get('next') ?? '/';
       </div>
       <span class="error-msg">Ingresa tu contraseña.</span>
     </div>
-    <label class="check"><input type="checkbox" name="recordar" /> Mantener la sesión iniciada en este equipo</label>
-    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:6px">Iniciar sesión</button>
+    <label class="check"><input type="checkbox" name="recordar" /> Recordarme en este equipo</label>
+    <button class="btn btn-primary" type="submit" style="margin-top:10px">Ingresar</button>
   </form>
 </AuthLayout>
 <script>

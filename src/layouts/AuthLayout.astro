@@ -14,78 +14,92 @@ const { titulo } = Astro.props;
   <link rel="apple-touch-icon" href="/marca/icono-180.png" />
   <title>{titulo} · Instituto Sinergia</title>
   <style is:global>
-    body { background: #fff; }
-    .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); }
+    /* Login institucional: papel, tinta y reglas finas, como una ficha de matrícula */
+    body { background: #f3f1eb; color: #011c38; }
+    .doc { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; max-width: 1320px; margin: 0 auto; padding: 0 48px; }
+    .doc-top, .doc-foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1.5px solid #011c38; padding: 22px 0 18px; }
+    .doc-foot { border-bottom: 0; border-top: 1px solid rgba(1, 28, 56, .25); padding: 18px 0 26px; font-size: 12px; color: rgba(1, 28, 56, .6); }
+    .doc-marca { display: flex; align-items: center; gap: 12px; color: #011c38; }
+    .doc-marca img { width: 58px; height: auto; }
+    .doc-marca b { display: block; font-family: var(--font-brand); font-weight: 800; font-size: 21px; letter-spacing: .04em; line-height: 1; }
+    .doc-marca small { display: block; font-family: var(--font-brand); font-weight: 600; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: #00799c; margin-top: 5px; }
+    .doc-ref { text-align: right; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(1, 28, 56, .62); line-height: 1.6; }
+    .doc-ref b { color: #011c38; font-weight: 650; }
 
-    /* Panel de marca */
-    .auth-hero {
-      position: relative; overflow: hidden; color: #fff; padding: 44px 56px; display: flex; flex-direction: column;
-      background:
-        radial-gradient(900px 520px at 85% 110%, rgba(0, 166, 210, .38), transparent 60%),
-        radial-gradient(600px 400px at -10% -10%, rgba(0, 166, 210, .16), transparent 60%),
-        linear-gradient(160deg, #03264a 0%, #011c38 55%, #00142a 100%);
-    }
-    .auth-hero::after {
-      /* anillos concéntricos: eco del sello circular del instituto */
-      content: ''; position: absolute; right: -180px; bottom: -180px; width: 620px; height: 620px; border-radius: 50%; pointer-events: none;
-      background: repeating-radial-gradient(circle, transparent 0 46px, rgba(255, 255, 255, .045) 46px 47px);
-      mask-image: radial-gradient(circle, #000 40%, transparent 72%);
-    }
-    .hero-logo { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
-    .hero-logo .owl { width: 64px; height: auto; padding: 8px 6px; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.5); }
-    .hero-logo b { display: block; font-family: var(--font-brand); font-weight: 800; font-size: 26px; letter-spacing: .03em; line-height: 1; }
-    .hero-logo small { display: block; font-family: var(--font-brand); font-weight: 600; font-size: 10.5px; letter-spacing: .06em; color: var(--brand-cyan); text-transform: uppercase; margin-top: 6px; }
-    .hero-copy { margin-top: auto; position: relative; z-index: 1; max-width: 470px; }
-    .hero-copy .kicker { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-cyan); }
-    .hero-copy h2 { color: #fff; font-size: 40px; line-height: 1.08; letter-spacing: -.03em; font-weight: 700; margin-top: 12px; }
-    .hero-copy p { margin-top: 16px; font-size: 16px; color: rgba(255, 255, 255, .68); line-height: 1.5; letter-spacing: -.01em; }
-    .hero-pasos { display: flex; gap: 10px; margin-top: 30px; flex-wrap: wrap; }
-    .hero-pasos span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); font-size: 13px; color: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-    .hero-pasos i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-cyan); color: var(--brand-ink); font-size: 11.5px; font-weight: 700; }
-    .hero-foot { margin-top: 44px; font-size: 12px; color: rgba(255, 255, 255, .45); position: relative; z-index: 1; }
+    .doc-cuerpo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); }
+    .doc-izq { padding: 64px 64px 56px 0; border-right: 1px solid rgba(1, 28, 56, .25); display: flex; flex-direction: column; }
+    .doc-seccion { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #00799c; font-weight: 650; }
+    .doc-titulo { font-family: var(--font-brand); font-weight: 800; font-size: clamp(52px, 7.4vw, 104px); line-height: .92; letter-spacing: -.035em; color: #011c38; margin-top: 18px; }
+    .doc-titulo em { font-style: normal; color: #00a6d2; }
+    .doc-def { margin-top: auto; padding-top: 48px; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgba(1, 28, 56, .25); }
+    .doc-def div { padding: 18px 24px 0 0; }
+    .doc-def div + div { padding-left: 24px; border-left: 1px solid rgba(1, 28, 56, .25); }
+    .doc-def dt { display: flex; align-items: baseline; gap: 10px; font-weight: 650; font-size: 15px; }
+    .doc-def dt span { font-family: var(--font-brand); font-weight: 800; font-size: 12px; width: 22px; height: 22px; display: inline-grid; place-items: center; border: 1.5px solid #011c38; border-radius: 4px; }
+    .doc-def dd { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: rgba(1, 28, 56, .7); }
 
-    /* Formulario */
-    .auth-main { display: flex; align-items: center; justify-content: center; padding: 48px 40px; background: #fff; }
-    .auth-card { width: 100%; max-width: 380px; animation: rise .6s var(--ease); }
-    .auth-card .mini-logo { display: none; }
-    .auth-card h1 { font-size: 32px; letter-spacing: -.03em; }
-    .auth-card > p { color: var(--ink-500); margin: 8px 0 32px; font-size: 16px; letter-spacing: -.012em; }
-    .auth-card .input { height: 48px; border-radius: 12px; font-size: 15px; background: var(--canvas); border-color: transparent; }
-    .auth-card .input:hover { border-color: var(--line-strong); }
-    .auth-card .input:focus { background: #fff; border-color: var(--brand-cyan); }
-    .auth-card .input-group .addon { background: var(--canvas); border-color: transparent; border-radius: 0 12px 12px 0; }
-    .auth-card .input-group .input { border-radius: 12px 0 0 12px; }
-    .auth-card .btn-primary { height: 50px !important; font-size: 16px; }
-    .auth-foot { margin-top: 40px; font-size: 12px; color: var(--ink-400); }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-    @media (max-width: 900px) {
-      .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-      .auth-hero { padding: 28px 24px 30px; }
-      .hero-copy, .hero-foot, .auth-hero::after { display: none; }
-      .auth-main { padding: 32px 22px 40px; align-items: flex-start; }
+    .doc-der { padding: 64px 0 56px 64px; display: flex; flex-direction: column; justify-content: center; }
+    .auth-card { width: 100%; max-width: 400px; animation: rise .5s var(--ease); counter-reset: campo; }
+    .auth-card h1 { font-size: 30px; letter-spacing: -.025em; color: #011c38; }
+    .auth-card > p { color: rgba(1, 28, 56, .66); margin: 8px 0 36px; font-size: 15.5px; }
+    .auth-card .field > label, .auth-card .field .label { counter-increment: campo; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 650; color: #011c38; }
+    .auth-card .field > label::before, .auth-card .field .label::before { content: counter(campo, decimal-leading-zero) '  '; color: #00799c; white-space: pre; }
+    .auth-card .input, .auth-card .input-group .addon {
+      height: 48px; background: transparent; border: 0; border-bottom: 1.5px solid rgba(1, 28, 56, .35); border-radius: 0; padding-left: 0; font-size: 17px; color: #011c38; box-shadow: none;
+    }
+    .auth-card .input-group .addon { padding: 0 4px 0 12px; }
+    .auth-card .input:hover { border-color: #011c38; }
+    .auth-card .input:focus { border-color: #00a6d2; box-shadow: 0 1.5px 0 #00a6d2; outline: none; }
+    .auth-card .field.invalid .input { border-color: var(--red, #d70015); }
+    .auth-card .check { font-size: 14px; color: rgba(1, 28, 56, .75); }
+    .auth-card .btn-primary { height: 54px !important; font-size: 15.5px; border-radius: 6px; background: #011c38; justify-content: space-between; padding: 0 22px; letter-spacing: .01em; }
+    .auth-card .btn-primary::after { content: '→'; font-size: 20px; line-height: 1; transition: transform .2s var(--ease); }
+    .auth-card .btn-primary:hover { background: #0a2d52; }
+    .auth-card .btn-primary:hover::after { transform: translateX(4px); }
+    .auth-card a { color: #00799c; }
+    .auth-card .alert { border-radius: 6px; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    @media (max-width: 960px) {
+      .doc { padding: 0 22px; }
+      .doc-ref { display: none; }
+      .doc-cuerpo { grid-template-columns: 1fr; }
+      .doc-izq { padding: 24px 0 22px; border-right: 0; border-bottom: 1px solid rgba(1, 28, 56, .25); }
+      .doc-titulo { font-size: 40px; margin-top: 10px; }
+      .doc-marca small { white-space: nowrap; }
+      .doc-def { display: none; }
+      .doc-der { padding: 32px 0 40px; justify-content: flex-start; }
+      .doc-foot { flex-direction: column; align-items: flex-start; gap: 4px; }
     }
   </style>
 </head>
 <body>
-  <div class="auth">
-    <section class="auth-hero" aria-label="Instituto Sinergia">
-      <div class="hero-logo">
-        <img class="owl" src="/marca/buho.webp" alt="" width="64" height="41" />
+  <div class="doc">
+    <header class="doc-top">
+      <div class="doc-marca">
+        <img src="/marca/buho.webp" alt="" width="58" height="37" />
         <div><b>SINERGIA</b><small>Especialización profesional</small></div>
       </div>
-      <div class="hero-copy">
-        <div class="kicker">Gestión comercial</div>
-        <h2>Cada matrícula, registrada en minutos y sin errores.</h2>
-        <p>Ventas, alumnos, pagos y promotores en un solo lugar para el equipo del instituto.</p>
-        <div class="hero-pasos"><span><i>1</i>Elige el tipo de venta</span><span><i>2</i>Completa por pasos</span><span><i>3</i>Registra y listo</span></div>
-      </div>
-      <div class="hero-foot">© {new Date().getFullYear()} Instituto Sinergia · Acceso exclusivo para personal autorizado</div>
-    </section>
-    <main class="auth-main">
-      <div class="auth-card">
-        <slot />
-      </div>
-    </main>
+      <div class="doc-ref"><span>Sistema integral de </span><b>registro y gestión de ventas</b></div>
+    </header>
+    <div class="doc-cuerpo">
+      <section class="doc-izq" aria-label="Instituto Sinergia">
+        <div class="doc-seccion">Área comercial</div>
+        <div class="doc-titulo" aria-hidden="true">Registro<br />de ventas<em>.</em></div>
+        <dl class="doc-def">
+          <div><dt><span>N</span>Venta normal</dt><dd>Alumno que vuelve para llevar un segundo diplomado.</dd></div>
+          <div><dt><span>R</span>Venta recuperada</dt><dd>Alumno que no terminó o no pagó y retoma con descuento.</dd></div>
+        </dl>
+      </section>
+      <main class="doc-der">
+        <div class="auth-card">
+          <slot />
+        </div>
+      </main>
+    </div>
+    <footer class="doc-foot">
+      <span>© {new Date().getFullYear()} Instituto Sinergia</span>
+      <span>Acceso exclusivo para personal autorizado. Cada ingreso queda registrado.</span>
+    </footer>
   </div>
 </body>
 </html>
