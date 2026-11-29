@@ -1,0 +1,20 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import VentaForm from '../../components/VentaForm.astro';
+import Icon from '../../components/Icon.astro';
+import { catalogosActivos } from '../../server/services/catalogos';
+import { promotoresActivos } from '../../server/services/promotores';
+import { siguienteNumeroVenta } from '../../server/services/secuencia';
+
+const [catalogos, promotores, siguiente] = await Promise.all([catalogosActivos(), promotoresActivos(), siguienteNumeroVenta()]);
+---
+<AppLayout titulo="Registrar venta" seccion="nueva">
+  <div class="page-head">
+    <div>
+      <div class="crumbs"><a href="/ventas">Ventas</a><Icon name="chevron-right" size="sm" />Nueva</div>
+      <h1>Registrar venta</h1>
+      <p>Completa las secciones en orden. Puedes guardar un borrador si todavía falta información.</p>
+    </div>
+  </div>
+  <VentaForm catalogos={catalogos} promotores={promotores} siguienteNumero={siguiente} />
+</AppLayout>

@@ -1,0 +1,104 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import { listarUsuarios } from '../server/services/usuarios';
+import { listarPromotores } from '../server/services/promotores';
+import { puede, ROL_ETIQUETA, PERMISOS } from '../server/auth/permisos';
+import { fechaHora, iniciales } from '../lib/format';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'usuarios.gestionar')) return Astro.redirect('/');
+const [usuarios, promotores] = await Promise.all([listarUsuarios(u), listarPromotores({}, u)]);
+const PERMISO_TXT: Record<string, string> = {
+  'ventas.crear': 'Registrar ventas', 'ventas.ver_todas': 'Ver todas las ventas', 'ventas.editar_todas': 'Editar cualquier venta', 'ventas.validar': 'Validar y observar ventas',
+  'ventas.anular': 'Anular ventas', 'pagos.gestionar': 'Modificar y anular pagos confirmados', 'alumnos.ver_todos': 'Ver todos los alumnos', 'promotores.gestionar': 'Registrar y editar promotores',
+  'promotores.ver_todos': 'Seguimiento de promotores', 'catalogos.gestionar': 'Administrar catálogos', 'usuarios.gestionar': 'Gestionar usuarios', 'reportes.generales': 'Reportes generales', 'auditoria.ver': 'Ver auditoría',
+};
+---
+<AppLayout titulo="Usuarios y permisos" seccion="usuarios">
+  <div class="page-head">
+    <div><h1>Usuarios y permisos</h1><p>Cada vendedor se vincula a su promotor y solo accede a sus propias ventas. Los permisos se validan en el servidor.</p></div>
+    <div class="actions"><button class="btn btn-primary" data-usuario="null"><Icon name="user-plus" size="sm" />Nuevo usuario</button></div>
+  </div>
+  <section class="panel" style="margin-bottom:16px">
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Usuario</th><th>Rol</th><th class="hide-sm">Promotor vinculado</th><th class="hide-sm">Último acceso</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {usuarios.map((x) => (
+          <tr style={x.activo ? '' : 'opacity:.6'}>
+            <td><div class="row" style="gap:10px"><span class="avatar" style="width:30px;height:30px;font-size:11px">{iniciales(x.nombre)}</span><div><div class="cell-main">{x.nombre}{x.id === u.id && <span class="muted small"> (tú)</span>}</div><div class="cell-sub">{x.usuario} · {x.correo}</div></div></div></td>
+            <td>{ROL_ETIQUETA[x.rol as keyof typeof ROL_ETIQUETA]}</td>
+            <td class="hide-sm">{x.promotor ?? <span class="muted">—</span>}</td>
+            <td class="hide-sm tnum">{x.ultimo_acceso ? fechaHora(x.ultimo_acceso) : <span class="muted">Nunca</span>}</td>
+            <td><span class:list={['badge', x.activo ? 'b-activo' : 'b-inactivo']}>{x.activo ? 'Activo' : 'Inactivo'}</span></td>
+            <td class="right nowrap">
+              <button class="btn btn-sm btn-ghost btn-icon" title="Generar enlace para nueva contraseña" aria-label="Generar enlace de contraseña" data-enlace={x.id}><Icon name="key-round" size="sm" /></button>
+              <button class="btn btn-sm btn-ghost btn-icon" title="Editar" aria-label="Editar usuario" data-usuario={JSON.stringify({ id: x.id, usuario: x.usuario, correo: x.correo, nombre: x.nombre, rol: x.rol, promotorId: x.promotor_id, activo: x.activo })}><Icon name="pencil" size="sm" /></button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel">
+    <header class="panel-head"><h2>Matriz de permisos por rol</h2></header>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Permiso</th><th style="text-align:center">Administrador</th><th style="text-align:center">Supervisor</th><th style="text-align:center">Vendedor / Promotor</th></tr></thead>
+      <tbody>{Object.entries(PERMISOS).map(([k, roles]) => (
+        <tr><td>{PERMISO_TXT[k] ?? k}</td>{(['admin', 'supervisor', 'vendedor'] as const).map((r) => <td style="text-align:center">{(roles as readonly string[]).includes(r) ? <Icon name="check" size="sm" class="trend-up" label="Sí" /> : <span class="muted">—</span>}</td>)}</tr>
+      ))}</tbody>
+    </table></div>
+    <p class="small muted" style="padding:12px 18px">El vendedor registra ventas siempre a su nombre, consulta solo sus ventas, alumnos y pagos, y puede editar sus ventas mientras estén en borrador, registradas u observadas.</p>
+  </section>
+
+  <dialog class="modal" id="dlg-u">
+    <form id="f-u" novalidate>
+      <div class="modal-head"><h2 id="u-titulo">Nuevo usuario</h2><button type="button" class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+      <div class="modal-body"><div class="form-grid">
+        <input type="hidden" name="id" />
+        <div class="field c-12" data-campo="nombre"><label for="u-nombre">Nombre completo <span class="req">*</span></label><input class="input" id="u-nombre" name="nombre" /><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="usuario"><label for="u-usuario">Usuario <span class="req">*</span></label><input class="input" id="u-usuario" name="usuario" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="correo"><label for="u-correo">Correo <span class="req">*</span></label><input class="input" type="email" id="u-correo" name="correo" /><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="rol"><label for="u-rol">Rol <span class="req">*</span></label><select class="input" id="u-rol" name="rol"><option value="vendedor">Vendedor / Promotor</option><option value="supervisor">Supervisor</option><option value="admin">Administrador</option></select><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="promotorId"><label for="u-prom">Promotor vinculado</label><select class="input" id="u-prom" name="promotorId"><option value="">—</option>{promotores.filter((p) => p.estado === 'activo').map((p) => <option value={p.id}>{p.apellidos}, {p.nombres}</option>)}</select><span class="error-msg"></span></div>
+        <div class="field c-12" data-campo="password"><label for="u-pw">Contraseña <span id="pw-req" class="req">*</span></label><input class="input" type="password" id="u-pw" name="password" autocomplete="new-password" /><span class="hint" id="pw-hint">Mínimo 8 caracteres con letras y números.</span><span class="error-msg"></span></div>
+        <div class="field c-12"><label class="check"><input type="checkbox" name="activo" checked /> Usuario activo</label></div>
+      </div></div>
+      <div class="modal-foot"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+    </form>
+  </dialog>
+</AppLayout>
+<script>
+  import { api, confirmar, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
+  const dlg = document.getElementById('dlg-u') as HTMLDialogElement;
+  const f = document.getElementById('f-u') as HTMLFormElement;
+  dlg.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  document.querySelectorAll<HTMLButtonElement>('[data-usuario]').forEach((b) => b.addEventListener('click', () => {
+    const d = JSON.parse(b.dataset.usuario!);
+    f.reset(); pintarErrores(f, null);
+    document.getElementById('u-titulo')!.textContent = d ? 'Editar usuario' : 'Nuevo usuario';
+    document.getElementById('pw-req')!.hidden = !!d;
+    document.getElementById('pw-hint')!.textContent = d ? 'Déjala vacía para mantener la actual. Si la cambias, se cerrarán sus sesiones.' : 'Mínimo 8 caracteres con letras y números.';
+    if (d) for (const el of f.querySelectorAll<HTMLInputElement>('[name]')) { const v = d[el.name]; if (el.type === 'checkbox') el.checked = !!v; else if (el.name !== 'password') el.value = v == null ? '' : String(v); }
+    dlg.showModal();
+  }));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body: any = {};
+    for (const el of f.querySelectorAll<HTMLInputElement>('[name]')) body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    const id = body.id; delete body.id;
+    const btn = f.querySelector<HTMLButtonElement>('[type=submit]'); ocupado(btn, true);
+    const r = await api(id ? `/api/usuarios/${id}` : '/api/usuarios', { method: id ? 'PUT' : 'POST', body });
+    ocupado(btn, false);
+    if (!r.ok) { pintarErrores(f, r.data.detalles); return toast(r.data.error ?? 'No se pudo guardar.', 'error'); }
+    dlg.close(); toastDiferido('Usuario guardado.'); location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-enlace]').forEach((b) => b.addEventListener('click', async () => {
+    const ok = await confirmar({ titulo: 'Generar enlace de contraseña', mensaje: 'Se generará un enlace válido por 1 hora para que el usuario cree una nueva contraseña. Entrégalo por un canal seguro.', confirmar: 'Generar enlace' });
+    if (ok === null) return;
+    const r = await api(`/api/usuarios/${b.dataset.enlace}`, { method: 'POST', body: {} });
+    if (!r.ok) return toast(r.data.error ?? 'Error', 'error');
+    await navigator.clipboard?.writeText(r.data.enlace).catch(() => {});
+    await confirmar({ titulo: 'Enlace generado', html: `<p style="margin-bottom:8px">Se copió al portapapeles:</p><input class="input" readonly value="${r.data.enlace}" onfocus="this.select()">`, confirmar: 'Listo' });
+  }));
+</script>

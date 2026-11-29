@@ -1,0 +1,68 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Icon from '../components/Icon.astro';
+const salida = Astro.url.searchParams.has('salida');
+const restablecida = Astro.url.searchParams.has('restablecida');
+const next = Astro.url.searchParams.get('next') ?? '/';
+---
+<AuthLayout titulo="Iniciar sesión">
+  <h1>Iniciar sesión</h1>
+  <p>Ingresa con tu usuario institucional.</p>
+  {salida && <div class="alert alert-info" style="margin-bottom:16px"><Icon name="info" />Cerraste sesión correctamente.</div>}
+  {restablecida && <div class="alert alert-ok" style="margin-bottom:16px"><Icon name="circle-check" />Contraseña actualizada. Ya puedes ingresar.</div>}
+  <div class="alert alert-error" id="login-error" style="margin-bottom:16px" hidden><Icon name="circle-alert" /><span></span></div>
+  <form id="login" class="stack" novalidate data-next={next.startsWith('/') && !next.startsWith('//') ? next : '/'}>
+    <div class="field" data-campo="identificador">
+      <label for="identificador">Usuario o correo electrónico</label>
+      <input class="input" id="identificador" name="identificador" autocomplete="username" required autofocus />
+      <span class="error-msg">Ingresa tu usuario o correo.</span>
+    </div>
+    <div class="field" data-campo="password">
+      <div class="row between"><label for="password" class="label">Contraseña</label><a href="/recuperar" class="small">¿Olvidaste tu contraseña?</a></div>
+      <div class="input-group">
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required />
+        <button type="button" class="addon" id="toggle-pw" style="cursor:pointer" aria-label="Mostrar contraseña" aria-pressed="false">
+          <span data-show><Icon name="eye" size="sm" /></span><span data-hide hidden><Icon name="eye-off" size="sm" /></span>
+        </button>
+      </div>
+      <span class="error-msg">Ingresa tu contraseña.</span>
+    </div>
+    <label class="check"><input type="checkbox" name="recordar" /> Mantener la sesión iniciada en este equipo</label>
+    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:4px">Iniciar sesión</button>
+  </form>
+</AuthLayout>
+<script>
+  import { api, ocupado } from '../lib/cliente';
+  const form = document.getElementById('login') as HTMLFormElement;
+  const err = document.getElementById('login-error')!;
+  const pw = document.getElementById('password') as HTMLInputElement;
+  const tg = document.getElementById('toggle-pw')!;
+  tg.addEventListener('click', () => {
+    const ver = pw.type === 'password';
+    pw.type = ver ? 'text' : 'password';
+    tg.setAttribute('aria-pressed', String(ver));
+    tg.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    tg.querySelector('[data-show]')!.toggleAttribute('hidden', ver);
+    tg.querySelector('[data-hide]')!.toggleAttribute('hidden', !ver);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    let ok = true;
+    for (const n of ['identificador', 'password']) {
+      const vacio = !String(fd.get(n) ?? '').trim();
+      form.querySelector(`[data-campo=${n}]`)!.classList.toggle('invalid', vacio);
+      if (vacio) ok = false;
+    }
+    if (!ok) return;
+    const btn = form.querySelector<HTMLButtonElement>('[type=submit]');
+    ocupado(btn, true);
+    err.hidden = true;
+    const r = await api('/api/auth/login', { body: { identificador: fd.get('identificador'), password: fd.get('password'), recordar: fd.get('recordar') === 'on' } });
+    if (r.ok) { location.href = form.dataset.next!; return; }
+    ocupado(btn, false);
+    err.querySelector('span')!.textContent = r.data.error ?? 'No se pudo iniciar sesión.';
+    err.hidden = false;
+    pw.select();
+  });
+</script>

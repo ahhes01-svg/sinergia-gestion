@@ -1,0 +1,25 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import { ROL_ETIQUETA } from '../server/auth/permisos';
+import { fechaHora } from '../lib/format';
+const u = Astro.locals.usuario!;
+---
+<AppLayout titulo="Mi perfil">
+  <div class="page-head"><div><h1>Mi perfil</h1><p>{u.nombre} · {ROL_ETIQUETA[u.rol]}</p></div></div>
+  <div class="grid grid-2" style="align-items:start">
+    <section class="panel"><header class="panel-head"><h2>Datos de acceso</h2></header>
+      <div class="panel-body"><dl class="dl cols-2"><div><dt>Usuario</dt><dd>{u.usuario}</dd></div><div><dt>Correo</dt><dd>{u.correo}</dd></div><div><dt>Rol</dt><dd>{ROL_ETIQUETA[u.rol]}</dd></div><div><dt>Acceso actual desde</dt><dd>{fechaHora(u.ultimoAcceso)}</dd></div></dl></div></section>
+    <section class="panel"><header class="panel-head"><h2>Cambiar contraseña</h2></header>
+      <form class="panel-body stack" id="f-pw" data-api="/api/perfil" novalidate>
+        <div class="field" data-campo="actual"><label for="actual">Contraseña actual</label><input class="input" type="password" id="actual" name="actual" autocomplete="current-password" /><span class="error-msg"></span></div>
+        <div class="field" data-campo="nueva"><label for="nueva">Nueva contraseña</label><input class="input" type="password" id="nueva" name="nueva" autocomplete="new-password" /><span class="hint">Mínimo 8 caracteres con letras y números.</span><span class="error-msg"></span></div>
+        <div class="field" data-campo="confirmacion"><label for="confirmacion">Repite la nueva contraseña</label><input class="input" type="password" id="confirmacion" name="confirmacion" autocomplete="new-password" /><span class="error-msg"></span></div>
+        <div><button class="btn btn-primary" type="submit">Actualizar contraseña</button></div>
+      </form></section>
+  </div>
+</AppLayout>
+<script>
+  import { formularioApi, toast } from '../lib/cliente';
+  const f = document.getElementById('f-pw') as HTMLFormElement;
+  formularioApi(f, { alGuardar: () => { f.reset(); toast('Contraseña actualizada.'); } });
+</script>

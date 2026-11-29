@@ -1,0 +1,25 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+const token = Astro.url.searchParams.get('token') ?? '';
+---
+<AuthLayout titulo="Nueva contraseña">
+  <h1>Crear nueva contraseña</h1>
+  <p>Usa al menos 8 caracteres combinando letras y números.</p>
+  <form id="f" class="stack" novalidate data-token={token}>
+    <div class="field" data-campo="password"><label for="password">Nueva contraseña</label><input class="input" type="password" id="password" name="password" autocomplete="new-password" required /><span class="error-msg"></span></div>
+    <div class="field" data-campo="confirmacion"><label for="confirmacion">Repite la contraseña</label><input class="input" type="password" id="confirmacion" name="confirmacion" autocomplete="new-password" required /><span class="error-msg"></span></div>
+    <button class="btn btn-primary" type="submit" style="height:40px">Guardar contraseña</button>
+  </form>
+</AuthLayout>
+<script>
+  import { api, ocupado, pintarErrores, toast } from '../lib/cliente';
+  const f = document.getElementById('f') as HTMLFormElement;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = f.querySelector<HTMLButtonElement>('button'); ocupado(b, true);
+    const r = await api('/api/auth/restablecer', { body: { token: f.dataset.token, password: (f.password as HTMLInputElement).value, confirmacion: (f.confirmacion as HTMLInputElement).value } });
+    ocupado(b, false);
+    if (r.ok) { location.href = '/login?restablecida=1'; return; }
+    pintarErrores(f, r.data.detalles); toast(r.data.error ?? 'Error', 'error');
+  });
+</script>

@@ -1,0 +1,89 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import Grafico from '../components/Grafico.astro';
+import { REPORTES, generarReporte, type Columna } from '../server/reports/definiciones';
+import { fechaQ } from '../lib/http';
+import { soles, entero, fecha, fechaHora, hoyIso } from '../lib/format';
+
+const u = Astro.locals.usuario!;
+const q = Astro.url.searchParams;
+const clave = REPORTES[q.get('r') ?? ''] ? q.get('r')! : 'mes';
+const hoy = hoyIso();
+const hasta = fechaQ(q.get('hasta')) ?? hoy;
+const desde = fechaQ(q.get('desde')) ?? `${hoy.slice(0, 4)}-01-01`;
+const error = desde > hasta ? 'La fecha inicial no puede ser posterior a la final.' : null;
+const rep = error ? null : await generarReporte(clave, { desde, hasta }, u);
+const grupos = Object.entries(REPORTES).reduce((acc, [k, r]) => ((acc[r.grupo] ??= []).push([k, r.titulo]), acc), {} as Record<string, [string, string][]>);
+const celda = (c: Columna, v: unknown) => v == null || v === '' ? '—' : c.tipo === 'moneda' ? soles(v) : c.tipo === 'entero' ? entero(v) : c.tipo === 'porcentaje' ? (Number(v) * 100).toFixed(1) + ' %' : c.tipo === 'fecha' ? fecha(v) : c.tipo === 'fechahora' ? fechaHora(v) : String(v);
+const exp = (f: string) => `/api/reportes/${clave}?desde=${desde}&hasta=${hasta}&formato=${f}`;
+const graficable = rep && rep.columnas[0]?.clave === 'etiqueta' && rep.filas.length > 0;
+const colValor = rep?.columnas.find((c) => c.clave === 'ventas') ?? rep?.columnas.find((c) => c.clave === 'monto');
+const periodo = ['dia', 'mes', 'anio'].includes(clave);
+const rapidos: [string, string, string][] = (() => {
+  const [y, m] = hoy.split('-').map(Number);
+  const ini = (yy: number, mm: number) => `${yy}-${String(mm).padStart(2, '0')}-01`;
+  const fin = (yy: number, mm: number) => new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10);
+  const pm = m === 1 ? [y - 1, 12] : [y, m - 1];
+  return [['Este mes', ini(y, m), hoy], ['Mes anterior', ini(pm[0], pm[1]), fin(pm[0], pm[1])], ['Este año', `${y}-01-01`, hoy], ['Año anterior', `${y - 1}-01-01`, `${y - 1}-12-31`]];
+})();
+---
+<AppLayout titulo="Reportes" seccion="reportes">
+  <div class="page-head">
+    <div><h1>Reportes</h1><p>{u.rol === 'vendedor' ? 'Reportes de tus propias ventas.' : 'Reportes comerciales y administrativos calculados desde los registros.'} Solo se consideran ventas registradas (sin borradores ni anuladas), salvo en el reporte de control.</p></div>
+  </div>
+  <div class="rep-layout">
+    <nav class="panel rep-nav" aria-label="Tipos de reporte">
+      {Object.entries(grupos).map(([g, items]) => (
+        <div><div class="rep-grupo">{g}</div>{items.map(([k, t]) => <a href={`/reportes?r=${k}&desde=${desde}&hasta=${hasta}`} aria-current={k === clave ? 'page' : undefined}>{t}</a>)}</div>
+      ))}
+    </nav>
+    <div class="stack" style="min-width:0">
+      <section class="panel">
+        <form class="filters" method="get" style="border-bottom:0">
+          <input type="hidden" name="r" value={clave} />
+          <div class="field"><label for="desde">Desde</label><input class="input" type="date" id="desde" name="desde" value={desde} /></div>
+          <div class="field"><label for="hasta">Hasta</label><input class="input" type="date" id="hasta" name="hasta" value={hasta} /></div>
+          <button class="btn btn-primary" type="submit">Generar</button>
+          <div class="row wrap" style="gap:4px;margin-left:4px">{rapidos.map(([t, d, h]) => <a class:list={['btn btn-sm btn-ghost', d === desde && h === hasta && 'activo']} href={`/reportes?r=${clave}&desde=${d}&hasta=${h}`}>{t}</a>)}</div>
+          <div class="row" style="gap:6px;margin-left:auto">
+            <a class="btn btn-sm" href={exp('xlsx')}><Icon name="file-spreadsheet" size="sm" />Excel</a>
+            <a class="btn btn-sm" href={exp('csv')}><Icon name="file-text" size="sm" />CSV</a>
+            <a class="btn btn-sm" href={exp('pdf')}><Icon name="file-down" size="sm" />PDF</a>
+          </div>
+        </form>
+      </section>
+      {error && <div class="alert alert-error"><Icon name="circle-alert" />{error}</div>}
+      {rep && (
+        <section class="panel">
+          <header class="panel-head"><div><h2>{rep.titulo}</h2><span class="muted small">Del {fecha(desde)} al {fecha(hasta)} · {rep.filas.length} fila(s)</span></div></header>
+          {graficable && colValor && (
+            <div class="panel-body" style="border-bottom:1px solid var(--line)">
+              <Grafico id="g-rep" tipo={periodo ? 'bar' : 'barh'} etiquetas={rep.filas.slice(0, periodo ? 60 : 15).map((f) => String(f.etiqueta))}
+                series={[{ nombre: colValor.titulo.replace(' (S/)', ''), datos: rep.filas.slice(0, periodo ? 60 : 15).map((f) => Number(f[colValor.clave])) }]} moneda={colValor.tipo === 'moneda'} />
+            </div>
+          )}
+          <div class="table-wrap"><table class="table">
+            <thead><tr>{rep.columnas.map((c) => <th class={c.tipo === 'texto' || c.tipo.startsWith('fecha') ? '' : 'right'}>{c.titulo}</th>)}</tr></thead>
+            <tbody>
+              {rep.filas.map((f) => <tr>{rep.columnas.map((c, i) => <td class:list={[c.tipo !== 'texto' && !c.tipo.startsWith('fecha') && 'right', 'tnum', i === 0 && 'cell-main']}>{celda(c, f[c.clave])}</td>)}</tr>)}
+              {!rep.filas.length && <tr><td colspan={rep.columnas.length}><div class="empty"><Icon name="bar-chart-3" /><b>Sin datos en el rango seleccionado</b>Amplía el rango de fechas.</div></td></tr>}
+            </tbody>
+            {rep.totales && rep.filas.length > 0 && <tfoot><tr>{rep.columnas.map((c, i) => <td class:list={[i > 0 && 'right', 'tnum']}>{i === 0 ? 'Total' : rep.totales![c.clave] != null ? celda(c, rep.totales![c.clave]) : ''}</td>)}</tr></tfoot>}
+          </table></div>
+          {clave === 'curso' && <p class="small muted" style="padding:10px 18px">Una venta puede incluir varios cursos, por eso no se muestran totales.</p>}
+        </section>
+      )}
+    </div>
+  </div>
+</AppLayout>
+<style>
+  .rep-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .rep-nav { padding: 8px; position: sticky; top: 20px; }
+  .rep-grupo { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-400); padding: 10px 10px 4px; font-weight: 650; }
+  .rep-nav a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink-700); font-size: 13px; }
+  .rep-nav a:hover { background: var(--hover); text-decoration: none; }
+  .rep-nav a[aria-current='page'] { background: var(--navy-50); color: var(--navy-800); font-weight: 600; }
+  .btn.activo { background: var(--navy-50); color: var(--navy-800); }
+  @media (max-width: 900px) { .rep-layout { grid-template-columns: 1fr; } .rep-nav { position: static; display: flex; overflow-x: auto; gap: 4px; } .rep-nav > div { display: contents; } .rep-grupo { display: none; } .rep-nav a { white-space: nowrap; } }
+</style>

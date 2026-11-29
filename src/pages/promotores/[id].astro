@@ -1,0 +1,47 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import Grafico from '../../components/Grafico.astro';
+import EstadoBadge from '../../components/EstadoBadge.astro';
+import { obtenerPromotor, listarPromotores } from '../../server/services/promotores';
+import { listarVentas } from '../../server/services/ventas';
+import { HttpError } from '../../server/auth/permisos';
+import { soles, fecha, entero, mesCorto } from '../../lib/format';
+
+const u = Astro.locals.usuario!;
+const id = Number(Astro.params.id);
+let d;
+try { d = await obtenerPromotor(id, u); }
+catch (e) { if (e instanceof HttpError) return Astro.redirect('/'); throw e; }
+const p = d.promotor;
+const [met] = (await listarPromotores({}, u)).filter((x) => x.id === id);
+const ventas = await listarVentas({ promotorId: id, porPagina: 10 }, u);
+const meses: string[] = [];
+{ const now = new Date(); for (let i = 11; i >= 0; i--) { const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); meses.push(dt.toISOString().slice(0, 7)); } }
+const porMes = new Map(d.mensual.map((m) => [m.mes, m]));
+---
+<AppLayout titulo={`${p.nombres} ${p.apellidos}`} seccion="promotores">
+  <div class="page-head">
+    <div>
+      {u.rol !== 'vendedor' && <div class="crumbs"><a href="/promotores">Promotores</a><Icon name="chevron-right" size="sm" />{p.codigo}</div>}
+      <div class="row wrap" style="gap:12px"><h1>{u.rol === 'vendedor' ? 'Mis resultados' : `${p.nombres} ${p.apellidos}`}</h1><EstadoBadge estado={p.estado} tipo="promotor" /></div>
+      <p>{p.codigo} · DNI {p.dni}{p.celular ? ` · ${p.celular}` : ''}{p.correo ? ` · ${p.correo}` : ''}</p>
+    </div>
+    <div class="actions"><a class="btn" href={`/ventas?promotor=${p.id}`}><Icon name="list" size="sm" />Ver todas sus ventas</a></div>
+  </div>
+  <div class="kpis" style="margin-bottom:16px">
+    <div class="kpi"><div class="kpi-label">Ventas</div><div class="kpi-value">{entero(met?.ventas ?? 0)}</div><div class="kpi-sub">Registradas y vigentes</div></div>
+    <div class="kpi"><div class="kpi-label">Validadas</div><div class="kpi-value">{entero(met?.validadas ?? 0)}</div></div>
+    <div class="kpi"><div class="kpi-label">Monto generado</div><div class="kpi-value">{soles(met?.monto_generado ?? 0)}</div><div class="kpi-sub">Total comprometido</div></div>
+    <div class="kpi"><div class="kpi-label">Cobrado</div><div class="kpi-value">{soles(met?.cobrado ?? 0)}</div></div>
+  </div>
+  <div class="grid grid-2">
+    <section class="panel"><header class="panel-head"><h2>Ventas por mes</h2><span class="muted">Últimos 12 meses</span></header>
+      <div class="panel-body"><Grafico id="g-pm" tipo="bar" etiquetas={meses.map(mesCorto)} series={[{ nombre: 'Ventas', datos: meses.map((m) => porMes.get(m)?.ventas ?? 0) }]} /></div></section>
+    <section class="panel"><header class="panel-head"><h2>Últimas ventas</h2></header>
+      <div class="table-wrap"><table class="table"><tbody>
+        {ventas.rows.map((v) => <tr data-href={`/ventas/${v.id}`}><td class="tnum cell-main">N.º {v.numero}</td><td>{v.alumno}<div class="cell-sub">{v.programa} · {fecha(v.fecha_registro)}</div></td><td class="right tnum">{soles(v.monto_total)}</td><td><EstadoBadge estado={v.estado} /></td></tr>)}
+        {!ventas.rows.length && <tr><td class="empty">Sin ventas registradas.</td></tr>}
+      </tbody></table></div></section>
+  </div>
+</AppLayout>

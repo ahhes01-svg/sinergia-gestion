@@ -1,0 +1,132 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import EstadoBadge from '../../components/EstadoBadge.astro';
+import Paginacion from '../../components/Paginacion.astro';
+import SortTh from '../../components/SortTh.astro';
+import { listarVentas } from '../../server/services/ventas';
+import { catalogosActivos } from '../../server/services/catalogos';
+import { promotoresActivos } from '../../server/services/promotores';
+import { filtrosDesdeUrl } from '../../lib/filtros';
+import { soles, fecha } from '../../lib/format';
+import { ESTADOS_VENTA } from '../../server/validation/comunes';
+
+const u = Astro.locals.usuario!;
+const url = Astro.url;
+const f = filtrosDesdeUrl(url);
+const [res, cat, promotores] = await Promise.all([listarVentas(f, u), catalogosActivos(), u.rol === 'vendedor' ? [] : promotoresActivos()]);
+const q = url.searchParams;
+const filtrosActivos = ['desde', 'hasta', 'promotor', 'programa', 'ciclo', 'modalidad', 'estado'].filter((k) => q.get(k)).length;
+const exportUrl = (fmt: string) => { const e = new URLSearchParams(q); e.delete('pagina'); e.set('formato', fmt); return `/api/ventas/exportar?${e}`; };
+const error = q.get('error');
+---
+<AppLayout titulo="Ventas" seccion="ventas">
+  <div class="page-head">
+    <div>
+      <h1>{u.rol === 'vendedor' ? 'Mis ventas' : 'Ventas registradas'}</h1>
+      <p>{u.rol === 'vendedor' ? 'Ventas en las que figuras como promotor.' : 'Consulta, filtra y exporta todas las ventas e inscripciones.'}</p>
+    </div>
+    <div class="actions">
+      <div class="dropdown">
+        <button class="btn" type="button" data-dd aria-haspopup="true" aria-expanded="false"><Icon name="download" size="sm" />Exportar<Icon name="chevron-down" size="sm" /></button>
+        <div class="dd-menu" hidden>
+          <a href={exportUrl('xlsx')}><Icon name="file-spreadsheet" size="sm" />Excel (.xlsx)</a>
+          <a href={exportUrl('csv')}><Icon name="file-text" size="sm" />CSV</a>
+          <a href={exportUrl('pdf')}><Icon name="file-down" size="sm" />PDF</a>
+        </div>
+      </div>
+      <a class="btn btn-primary" href="/ventas/nueva"><Icon name="plus" size="sm" />Registrar venta</a>
+    </div>
+  </div>
+  {error === '403' && <div class="alert alert-error" style="margin-bottom:16px"><Icon name="lock" />No tienes acceso a ese registro.</div>}
+  {error === '404' && <div class="alert alert-warn" style="margin-bottom:16px"><Icon name="info" />La venta solicitada no existe.</div>}
+
+  <section class="panel">
+    <form class="filters" method="get" id="filtros">
+      <div class="field grow">
+        <label for="q">Buscar</label>
+        <div class="search-input"><Icon name="search" /><input class="input" id="q" name="q" value={q.get('q') ?? ''} placeholder="N.º de venta, DNI o nombres y apellidos" /></div>
+      </div>
+      <div class="field"><label for="desde">Desde</label><input class="input" type="date" id="desde" name="desde" value={q.get('desde') ?? ''} /></div>
+      <div class="field"><label for="hasta">Hasta</label><input class="input" type="date" id="hasta" name="hasta" value={q.get('hasta') ?? ''} /></div>
+      <div class="field"><label for="estado">Estado</label>
+        <select class="input" id="estado" name="estado"><option value="">Todos</option>{Object.entries(ESTADOS_VENTA).map(([k, v]) => <option value={k} selected={q.get('estado') === k}>{v}</option>)}</select></div>
+      <button class="btn" type="button" id="mas-filtros" aria-expanded={filtrosActivos > 2 ? 'true' : 'false'}><Icon name="filter" size="sm" />Más filtros{filtrosActivos ? ` (${filtrosActivos})` : ''}</button>
+      <div class="filters-extra" hidden={!(q.get('promotor') || q.get('programa') || q.get('ciclo') || q.get('modalidad'))}>
+        {u.rol !== 'vendedor' && <div class="field"><label for="promotor">Promotor</label>
+          <select class="input" id="promotor" name="promotor"><option value="">Todos</option>{promotores.map((p) => <option value={p.id} selected={q.get('promotor') === String(p.id)}>{p.apellidos}, {p.nombres}</option>)}</select></div>}
+        <div class="field"><label for="programa">Programa</label>
+          <select class="input" id="programa" name="programa"><option value="">Todos</option>{cat.programas.map((p) => <option value={p.id} selected={q.get('programa') === String(p.id)}>{p.codigo}</option>)}</select></div>
+        <div class="field"><label for="ciclo">Ciclo</label>
+          <select class="input" id="ciclo" name="ciclo"><option value="">Todos</option>{cat.ciclos.map((p) => <option value={p.id} selected={q.get('ciclo') === String(p.id)}>{p.codigo}</option>)}</select></div>
+        <div class="field"><label for="modalidad">Modalidad</label>
+          <select class="input" id="modalidad" name="modalidad"><option value="">Todas</option>{cat.modalidades.map((p) => <option value={p.id} selected={q.get('modalidad') === String(p.id)}>{p.nombre}</option>)}</select></div>
+      </div>
+      <div class="row" style="gap:6px">
+        <button class="btn btn-primary" type="submit">Aplicar</button>
+        {[...q.keys()].some((k) => k !== 'pagina') && <a class="btn btn-ghost" href="/ventas">Limpiar</a>}
+      </div>
+      <input type="hidden" name="orden" value={q.get('orden') ?? ''} />
+      <input type="hidden" name="dir" value={q.get('dir') ?? ''} />
+    </form>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <SortTh campo="numero" url={url}>N.º</SortTh>
+            <SortTh campo="fecha" url={url}>Fecha</SortTh>
+            <SortTh campo="alumno" url={url}>Alumno</SortTh>
+            {u.rol !== 'vendedor' && <SortTh campo="promotor" url={url} class="hide-sm">Promotor</SortTh>}
+            <th class="hide-sm">Programa / cursos</th>
+            <th class="hide-sm">Modalidad</th>
+            <SortTh campo="monto" url={url} class="right">Monto</SortTh>
+            <SortTh campo="estado" url={url}>Estado</SortTh>
+            <th class="right"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {res.rows.map((r) => (
+            <tr data-href={`/ventas/${r.id}`}>
+              <td class="tnum cell-main">{r.numero}</td>
+              <td class="nowrap tnum">{fecha(r.fecha_registro)}</td>
+              <td><div class="cell-main">{r.alumno ?? '—'}</div><div class="cell-sub tnum">DNI {r.dni ?? '—'}</div></td>
+              {u.rol !== 'vendedor' && <td class="hide-sm">{r.promotor ?? <span class="muted">Sin asignar</span>}</td>}
+              <td class="hide-sm">{r.programa ? <span class="chip">{r.programa}</span> : <span class="muted">—</span>}<div class="cell-sub">{r.cursos ?? ''}</div></td>
+              <td class="hide-sm">{r.modalidad ?? '—'}</td>
+              <td class="right tnum nowrap">{soles(r.monto_total)}</td>
+              <td><EstadoBadge estado={r.estado} /></td>
+              <td class="right nowrap">
+                <a class="btn btn-sm btn-ghost btn-icon" href={`/ventas/${r.id}`} title="Ver ficha" aria-label={`Ver venta ${r.numero}`}><Icon name="eye" size="sm" /></a>
+              </td>
+            </tr>
+          ))}
+          {!res.rows.length && (
+            <tr><td colspan="9"><div class="empty"><Icon name="search" /><b>No se encontraron ventas</b>{[...q.keys()].length ? 'Prueba con otros filtros o limpia la búsqueda.' : 'Aún no hay ventas registradas.'}</div></td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+    <Paginacion total={res.total} pagina={res.pagina} porPagina={res.porPagina} url={url} etiqueta="ventas" />
+  </section>
+</AppLayout>
+
+<style>
+  .filters-extra { display: contents; }
+  .filters-extra[hidden] { display: none; }
+  .dropdown { position: relative; }
+  .dd-menu { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 4px; min-width: 180px; z-index: 20; }
+  .dd-menu a { display: flex; gap: 9px; align-items: center; padding: 8px 10px; border-radius: 6px; color: var(--ink-900); }
+  .dd-menu a:hover { background: var(--hover); text-decoration: none; }
+</style>
+<script>
+  const extra = document.querySelector<HTMLElement>('.filters-extra')!;
+  const btn = document.getElementById('mas-filtros')!;
+  btn.addEventListener('click', () => { extra.hidden = !extra.hidden; btn.setAttribute('aria-expanded', String(!extra.hidden)); });
+  document.querySelectorAll<HTMLButtonElement>('[data-dd]').forEach((b) => {
+    const menu = b.nextElementSibling as HTMLElement;
+    b.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); });
+    document.addEventListener('click', () => { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); });
+  });
+  document.querySelectorAll<HTMLSelectElement>('#filtros select').forEach((s) => s.addEventListener('change', () => (s.form as HTMLFormElement).requestSubmit()));
+</script>

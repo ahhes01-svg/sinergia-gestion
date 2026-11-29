@@ -1,0 +1,89 @@
+---
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { puede, ROL_ETIQUETA } from '../server/auth/permisos';
+import { iniciales } from '../lib/format';
+
+interface Props { titulo: string; seccion?: string }
+const { titulo, seccion } = Astro.props;
+const u = Astro.locals.usuario!;
+const path = Astro.url.pathname;
+
+const nav = [
+  { grupo: 'Comercial', items: [
+    { href: '/', label: 'Dashboard', icon: 'layout-dashboard', id: 'dashboard' },
+    { href: '/ventas', label: 'Ventas', icon: 'list', id: 'ventas' },
+    { href: '/alumnos', label: 'Alumnos', icon: 'users', id: 'alumnos' },
+    { href: '/pagos', label: 'Pagos', icon: 'wallet', id: 'pagos' },
+    { href: '/promotores', label: u.rol === 'vendedor' ? 'Mis resultados' : 'Promotores', icon: 'user-round-check', id: 'promotores' },
+    { href: '/reportes', label: 'Reportes', icon: 'bar-chart-3', id: 'reportes' },
+  ] },
+  { grupo: 'Administración', items: [
+    { href: '/catalogos', label: 'Programas y catálogos', icon: 'book-open', id: 'catalogos', show: puede(u, 'catalogos.gestionar') },
+    { href: '/usuarios', label: 'Usuarios y permisos', icon: 'user-cog', id: 'usuarios', show: puede(u, 'usuarios.gestionar') },
+    { href: '/auditoria', label: 'Auditoría', icon: 'history', id: 'auditoria', show: puede(u, 'auditoria.ver') },
+  ] },
+];
+const activo = (id: string, href: string) => seccion === id || (href !== '/' && path.startsWith(href));
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <title>{titulo} · Sinergia Gestión Comercial</title>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <a href="/" class="brand" style="text-decoration:none">
+        <span class="brand-mark">S</span>
+        <span><b>SINERGIA</b><small>Gestión Comercial</small></span>
+      </a>
+      <div class="nav-cta nav">
+        <a href="/ventas/nueva" aria-current={path === '/ventas/nueva' ? 'page' : undefined}><Icon name="file-plus-2" /> Registrar venta</a>
+      </div>
+      <nav class="nav">
+        {nav.map((g) => {
+          const items = g.items.filter((i: any) => i.show !== false);
+          if (!items.length) return null;
+          return (<>
+            <div class="nav-label">{g.grupo}</div>
+            {items.map((i) => <a href={i.href} aria-current={activo(i.id, i.href) && path !== '/ventas/nueva' ? 'page' : undefined}><Icon name={i.icon} />{i.label}</a>)}
+          </>);
+        })}
+      </nav>
+      <div class="sidebar-foot">
+        <a href="/perfil" class="avatar" title="Mi perfil" style="text-decoration:none">{iniciales(u.nombre)}</a>
+        <a href="/perfil" class="who" style="text-decoration:none"><b>{u.nombre}</b><small>{ROL_ETIQUETA[u.rol]}</small></a>
+        <form method="post" action="/api/auth/logout" id="logout-form">
+          <button type="submit" title="Cerrar sesión" aria-label="Cerrar sesión"><Icon name="log-out" /></button>
+        </form>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <button type="button" id="nav-toggle" aria-label="Abrir menú" aria-expanded="false"><Icon name="menu" /></button>
+        <b style="letter-spacing:.06em">SINERGIA</b>
+      </header>
+      <main class="content" id="contenido">
+        <slot />
+      </main>
+    </div>
+  </div>
+  <script>
+    import { mostrarToastDiferido } from '../lib/cliente';
+    const app = document.getElementById('app')!;
+    const btn = document.getElementById('nav-toggle')!;
+    btn.addEventListener('click', () => { const open = app.classList.toggle('nav-open'); btn.setAttribute('aria-expanded', String(open)); });
+    app.addEventListener('click', (e) => { if (app.classList.contains('nav-open') && !(e.target as HTMLElement).closest('.sidebar, #nav-toggle')) app.classList.remove('nav-open'); });
+    document.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => tr.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('a, button, input, select')) return;
+      if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!;
+    }));
+    mostrarToastDiferido();
+  </script>
+</body>
+</html>

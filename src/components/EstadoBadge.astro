@@ -1,0 +1,8 @@
+---
+import { ESTADOS_VENTA, ESTADOS_PAGO } from '../server/validation/comunes';
+interface Props { estado: string; tipo?: 'venta' | 'pago' | 'promotor'; vencido?: boolean }
+const { estado, tipo = 'venta', vencido = false } = Astro.props;
+const etiquetas: Record<string, string> = tipo === 'venta' ? ESTADOS_VENTA : tipo === 'pago' ? ESTADOS_PAGO : { activo: 'Activo', inactivo: 'Inactivo' };
+const clave = vencido && estado === 'pendiente' ? 'vencido' : estado;
+---
+<span class:list={['badge', `b-${clave}`]}>{vencido && estado === 'pendiente' ? 'Vencido' : etiquetas[estado] ?? estado}</span>

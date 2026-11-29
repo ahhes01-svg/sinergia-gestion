@@ -1,0 +1,203 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import Icon from '../../../components/Icon.astro';
+import EstadoBadge from '../../../components/EstadoBadge.astro';
+import PagoModal from '../../../components/PagoModal.astro';
+import Historial from '../../../components/Historial.astro';
+import { obtenerVenta, puedeEditar, transicionesPermitidas } from '../../../server/services/ventas';
+import { catalogosActivos } from '../../../server/services/catalogos';
+import { HttpError, puede } from '../../../server/auth/permisos';
+import { soles, fecha, fechaHora } from '../../../lib/format';
+import { SECTORES, COMPROBANTES } from '../../../server/validation/comunes';
+
+const u = Astro.locals.usuario!;
+let d;
+try { d = await obtenerVenta(Number(Astro.params.id), u); }
+catch (e) { if (e instanceof HttpError) return Astro.redirect('/ventas?error=' + e.status); throw e; }
+const { venta: v, cursos, pagos, historial } = d;
+const conceptos = (await catalogosActivos()).conceptos_inversion;
+const transiciones = transicionesPermitidas(v as any, u);
+const editable = puedeEditar(v as any, u);
+const hoy = new Date().toISOString().slice(0, 10);
+const activos = pagos.filter((p) => p.estado !== 'anulado');
+const cobrado = activos.filter((p) => p.estado === 'pagado').reduce((s, p) => s + Number(p.monto), 0);
+const pendiente = activos.filter((p) => p.estado === 'pendiente').reduce((s, p) => s + Number(p.monto), 0);
+const avance = Number(v.monto_total) ? Math.min(cobrado / Number(v.monto_total), 1) : 0;
+const val = (x: unknown) => (x == null || x === '' ? null : String(x));
+const campo = (dt: string, dd: unknown, cls = '') => ({ dt, dd: val(dd), cls });
+const puedePagos = v.estado !== 'anulada' && v.estado !== 'borrador';
+const ACCIONES: Record<string, { label: string; icon: string; cls: string }> = {
+  pendiente_validacion: { label: 'Enviar a validación', icon: 'send', cls: 'btn' },
+  validada: { label: 'Validar', icon: 'badge-check', cls: 'btn btn-primary' },
+  observada: { label: 'Observar', icon: 'triangle-alert', cls: 'btn' },
+  anulada: { label: 'Anular', icon: 'ban', cls: 'btn btn-danger' },
+};
+---
+<AppLayout titulo={`Venta N.º ${v.numero}`} seccion="ventas">
+  <div class="page-head">
+    <div>
+      <div class="crumbs no-print"><a href="/ventas">Ventas</a><Icon name="chevron-right" size="sm" />N.º {v.numero}</div>
+      <div class="row wrap" style="gap:12px"><h1>Venta N.º {v.numero}</h1><EstadoBadge estado={v.estado} /></div>
+      <p>Registrada el {fechaHora(v.fecha_registro)} por {v.registrado_por_nombre}</p>
+    </div>
+    <div class="actions no-print">
+      {editable && <a class="btn" href={`/ventas/${v.id}/editar`}><Icon name="pencil" size="sm" />{v.estado === 'borrador' ? 'Completar borrador' : 'Editar'}</a>}
+      {transiciones.map((t) => <button class={ACCIONES[t].cls} data-estado={t}><Icon name={ACCIONES[t].icon} size="sm" />{ACCIONES[t].label}</button>)}
+      <button class="btn btn-ghost" onclick="window.print()" title="Imprimir ficha"><Icon name="printer" size="sm" /></button>
+    </div>
+  </div>
+
+  {v.motivo_estado && (v.estado === 'observada' || v.estado === 'anulada') && (
+    <div class:list={['alert', v.estado === 'anulada' ? 'alert-error' : 'alert-warn']} style="margin-bottom:16px">
+      <Icon name={v.estado === 'anulada' ? 'ban' : 'triangle-alert'} />
+      <div><b>{v.estado === 'anulada' ? `Anulada${v.anulado_por_nombre ? ' por ' + v.anulado_por_nombre : ''}` : 'Observación de Supervisión'}</b><div>{v.motivo_estado}</div></div>
+    </div>
+  )}
+
+  <div class="ficha">
+    <div class="stack">
+      <section class="panel">
+        <header class="panel-head"><h2>Información de la venta</h2></header>
+        <div class="panel-body">
+          <dl class="dl">
+            {[campo('Tipo de comprobante', COMPROBANTES[v.tipo_comprobante as keyof typeof COMPROBANTES]), campo('Origen de referido', v.origen_referido), campo('Fecha y hora', fechaHora(v.fecha_registro)),
+              campo('Promotor real', v.promotor), campo('DNI del promotor', v.promotor_dni), campo('Código de ciclo', v.ciclo)].map((f) =>
+              <div><dt>{f.dt}</dt><dd class:list={[!f.dd && 'empty-val']}>{f.dd ?? 'Sin información'}</dd></div>)}
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel">
+        <header class="panel-head"><h2>Datos del alumno</h2><a href={`/alumnos/${v.alumno_id}`} class="small row">Ver ficha del alumno <Icon name="chevron-right" size="sm" /></a></header>
+        <div class="panel-body">
+          <dl class="dl">
+            {[campo('Apellidos', v.alumno_apellidos), campo('Nombres', v.alumno_nombres), campo('DNI', v.alumno_dni),
+              campo('Correo electrónico', v.alumno_correo), campo('Celular', v.alumno_celular),
+              campo('N.º de referencia', v.telefono_referencia ? `${v.telefono_referencia}${v.parentesco_referencia ? ' (' + v.parentesco_referencia + ')' : ''}` : null),
+              campo('Ciudad', v.ciudad), campo('Sector', SECTORES[v.sector as keyof typeof SECTORES]), campo('Profesión', v.profesion),
+              campo('Grado académico', v.grado_academico), campo('Edad', v.edad != null ? `${v.edad} años` : null), campo('Dirección', v.direccion)].map((f) =>
+              <div><dt>{f.dt}</dt><dd class:list={[!f.dd && 'empty-val']}>{f.dd ?? 'Sin información'}</dd></div>)}
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel">
+        <header class="panel-head"><h2>Información académica</h2></header>
+        <div class="panel-body">
+          <dl class="dl">
+            <div class="span-2"><dt>Programa</dt><dd>{v.programa ? <><span class="chip">{v.programa}</span> {v.programa_nombre}</> : <span class="empty-val">Sin información</span>}</dd></div>
+            <div><dt>Certificación</dt><dd>{v.certificacion ?? 'Sin información'}</dd></div>
+            <div class="span-2"><dt>Código(s) de curso</dt><dd class="row wrap" style="gap:6px">{cursos.length ? cursos.map((c) => <span class="chip" title={c.nombre}>{c.codigo}</span>) : <span class="empty-val">Sin información</span>}</dd></div>
+            <div><dt>Modalidad</dt><dd>{v.modalidad ?? 'Sin información'}</dd></div>
+            <div><dt>Duración</dt><dd>{v.duracion ?? 'Sin información'}</dd></div>
+            <div><dt>Fecha de inicio</dt><dd class:list={[!v.fecha_inicio && 'empty-val']}>{v.fecha_inicio ? fecha(v.fecha_inicio) : 'Sin información'}</dd></div>
+            <div><dt>Ciclo</dt><dd>{v.ciclo ? `${v.ciclo} · ${v.ciclo_nombre}` : 'Sin información'}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel" id="pagos">
+        <header class="panel-head">
+          <div><h2>Información económica y pagos</h2></div>
+          {puedePagos && <button class="btn btn-sm no-print" data-nuevo-pago><Icon name="plus" size="sm" />Registrar pago</button>}
+        </header>
+        <div class="panel-body" style="border-bottom:1px solid var(--line)">
+          <dl class="dl cols-4">
+            <div><dt>Tipo de promoción</dt><dd>{v.promocion ?? 'Sin información'}</dd></div>
+            <div><dt>Monto de mensualidad</dt><dd class="tnum">{v.monto_mensualidad != null ? soles(v.monto_mensualidad) : '—'}</dd></div>
+            <div><dt>Fecha de pago mensual</dt><dd>{v.fecha_primer_pago ? `Día ${Number(String(v.fecha_primer_pago).slice(8))} · desde ${fecha(v.fecha_primer_pago)}` : '—'}</dd></div>
+            <div><dt>Cuotas</dt><dd>{v.numero_cuotas ?? '—'}</dd></div>
+            <div><dt>Se inscribe con</dt><dd class:list={[!v.se_inscribe_con && 'empty-val']}>{v.se_inscribe_con ?? 'Sin información'}</dd></div>
+            <div class="span-2"><dt>Observaciones del pago</dt><dd class:list={[!v.observaciones_economicas && 'empty-val']}>{v.observaciones_economicas ?? 'Sin información'}</dd></div>
+            <div><dt>Total del programa</dt><dd class="tnum" style="font-size:16px">{soles(v.monto_total)}</dd></div>
+          </dl>
+          <div style="margin-top:16px">
+            <div class="row between small" style="margin-bottom:6px"><span>Cobrado <b class="tnum">{soles(cobrado)}</b></span><span class="muted">Pendiente <b class="tnum">{soles(pendiente)}</b></span></div>
+            <div class="progress" role="progressbar" aria-valuenow={Math.round(avance * 100)} aria-valuemin="0" aria-valuemax="100"><span style={`width:${avance * 100}%`}></span></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Concepto</th><th>Vencimiento</th><th>Depósito</th><th>Cód. operación</th><th class="right">Monto</th><th>Estado</th><th class="no-print"></th></tr></thead>
+            <tbody>
+              {pagos.map((p) => {
+                const vencido = p.estado === 'pendiente' && p.fecha_vencimiento && p.fecha_vencimiento < hoy;
+                const editablePago = puedePagos && p.estado !== 'anulado' && (p.estado === 'pendiente' || puede(u, 'pagos.gestionar'));
+                return (
+                  <tr style={p.estado === 'anulado' ? 'opacity:.55' : ''}>
+                    <td><span class="cell-main">{p.concepto}</span><div class="cell-sub">{p.es_inicial ? 'Pago inicial' : p.numero_cuota ? `Cuota ${p.numero_cuota} de ${v.numero_cuotas ?? p.numero_cuota}` : ''}</div>{p.observaciones && <div class="cell-sub">{p.observaciones}</div>}</td>
+                    <td class="nowrap tnum">{fecha(p.fecha_vencimiento)}</td>
+                    <td class="nowrap tnum">{fecha(p.fecha_deposito)}</td>
+                    <td class="tnum">{p.codigo_operacion ?? '—'}</td>
+                    <td class="right tnum nowrap">{soles(p.monto)}</td>
+                    <td><EstadoBadge estado={p.estado} tipo="pago" vencido={!!vencido} /></td>
+                    <td class="right nowrap no-print">
+                      {editablePago && <button class="btn btn-sm" title={p.estado === 'pendiente' ? 'Registrar pago' : 'Editar pago'} data-editar-pago={JSON.stringify({ id: p.id, conceptoId: p.concepto_id, numeroCuota: p.numero_cuota, monto: p.monto, fechaVencimiento: p.fecha_vencimiento, fechaDeposito: p.fecha_deposito, codigoOperacion: p.codigo_operacion, estado: p.estado, observaciones: p.observaciones })}>{p.estado === 'pendiente' ? <><Icon name="circle-dollar-sign" size="sm" />Pagar</> : <Icon name="pencil" size="sm" />}</button>}
+                      {puedePagos && p.estado !== 'anulado' && puede(u, 'pagos.gestionar') && <button class="btn btn-sm btn-ghost" data-anular-pago={p.id} title="Anular pago" aria-label="Anular pago"><Icon name="ban" size="sm" /></button>}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!pagos.length && <tr><td colspan="7" class="empty"><b>Sin pagos registrados</b>{v.estado === 'borrador' ? 'Completa el borrador para generar el cronograma.' : ''}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <header class="panel-head"><h2>Control</h2></header>
+        <div class="panel-body">
+          <dl class="dl cols-2" style="grid-template-columns:1fr">
+            <div><dt>Estado del registro</dt><dd><EstadoBadge estado={v.estado} /></dd></div>
+            <div><dt>Usuario que registra</dt><dd>{v.registrado_por_nombre}</dd></div>
+            <div><dt>Fecha de creación</dt><dd>{fechaHora(v.creado_en)}</dd></div>
+            <div><dt>Última modificación</dt><dd>{fechaHora(v.actualizado_en)}{v.actualizado_por_nombre ? ` · ${v.actualizado_por_nombre}` : ''}</dd></div>
+            {v.validado_por_nombre && <div><dt>Validado por</dt><dd>{v.validado_por_nombre} · {fechaHora(v.validado_en)}</dd></div>}
+            <div><dt>Observaciones generales</dt><dd class:list={[!v.observaciones && 'empty-val']}>{v.observaciones ?? 'Sin información'}</dd></div>
+          </dl>
+        </div>
+      </section>
+      <section class="panel">
+        <header class="panel-head"><h2>Historial</h2><span class="muted small">{historial.length} evento(s)</span></header>
+        <div class="panel-body"><Historial eventos={historial} /></div>
+      </section>
+    </aside>
+  </div>
+
+  {puedePagos && <PagoModal ventaId={v.id} conceptos={conceptos} montoSugerido={v.monto_mensualidad} />}
+</AppLayout>
+
+<style>
+  .ficha { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .ficha { grid-template-columns: 1fr; } }
+  @media print { .ficha { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { api, confirmar, toast, toastDiferido } from '../../../lib/cliente';
+  const TEXTOS: Record<string, { titulo: string; mensaje: string; confirmar: string; motivo?: { etiqueta: string; requerido: boolean }; peligro?: boolean }> = {
+    pendiente_validacion: { titulo: 'Enviar a validación', mensaje: 'Supervisión revisará la venta. Mientras tanto no podrás editarla.', confirmar: 'Enviar' },
+    validada: { titulo: 'Validar venta', mensaje: 'Confirmas que los datos y pagos de la venta son correctos.', confirmar: 'Validar', motivo: { etiqueta: 'Comentario (opcional)', requerido: false } },
+    observada: { titulo: 'Observar venta', mensaje: 'La venta volverá al promotor para que corrija la información.', confirmar: 'Registrar observación', motivo: { etiqueta: 'Detalle de la observación', requerido: true } },
+    anulada: { titulo: 'Anular venta', mensaje: 'La venta no se elimina: queda anulada con su historial y se anulan sus cuotas pendientes. Esta acción no se puede deshacer.', confirmar: 'Anular venta', peligro: true, motivo: { etiqueta: 'Motivo de la anulación', requerido: true } },
+  };
+  const ventaId = location.pathname.split('/')[2];
+  document.querySelectorAll<HTMLButtonElement>('[data-estado]').forEach((b) => b.addEventListener('click', async () => {
+    const estado = b.dataset.estado!;
+    const motivo = await confirmar(TEXTOS[estado]);
+    if (motivo === null) return;
+    const r = await api(`/api/ventas/${ventaId}/estado`, { body: { estado, motivo } });
+    if (!r.ok) return toast(r.data.error ?? 'No se pudo cambiar el estado.', 'error');
+    toastDiferido('Estado de la venta actualizado.');
+    location.reload();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-anular-pago]').forEach((b) => b.addEventListener('click', async () => {
+    const motivo = await confirmar({ titulo: 'Anular pago', mensaje: 'El pago quedará anulado y no se contabilizará en ingresos.', confirmar: 'Anular pago', peligro: true, motivo: { etiqueta: 'Motivo', requerido: true } });
+    if (motivo === null) return;
+    const r = await api(`/api/pagos/${b.dataset.anularPago}`, { method: 'DELETE', body: { motivo } });
+    if (!r.ok) return toast(r.data.error ?? 'No se pudo anular.', 'error');
+    toastDiferido('Pago anulado.'); location.reload();
+  }));
+</script>

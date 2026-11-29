@@ -1,0 +1,97 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import EstadoBadge from '../../components/EstadoBadge.astro';
+import { listarPromotores } from '../../server/services/promotores';
+import { puede } from '../../server/auth/permisos';
+import { fechaQ } from '../../lib/http';
+import { soles, fecha, entero } from '../../lib/format';
+
+const u = Astro.locals.usuario!;
+if (u.rol === 'vendedor') return Astro.redirect(`/promotores/${u.promotorId}`);
+const q = Astro.url.searchParams;
+const filas = await listarPromotores({ desde: fechaQ(q.get('desde')), hasta: fechaQ(q.get('hasta')), q: q.get('q')?.slice(0, 60) ?? undefined, estado: q.get('estado') ?? undefined }, u);
+const gestionar = puede(u, 'promotores.gestionar');
+const max = Math.max(1, ...filas.map((f) => Number(f.monto_generado)));
+const totalVentas = filas.reduce((s, f) => s + f.ventas, 0);
+---
+<AppLayout titulo="Promotores" seccion="promotores">
+  <div class="page-head">
+    <div><h1>Promotores</h1><p>Catálogo de promotores y ranking comercial. El promotor real puede ser distinto de quien registra la venta en el sistema.</p></div>
+    {gestionar && <div class="actions"><button class="btn btn-primary" data-promotor="null"><Icon name="user-plus" size="sm" />Nuevo promotor</button></div>}
+  </div>
+  <section class="panel">
+    <form class="filters" method="get">
+      <div class="field grow"><label for="q">Buscar</label><div class="search-input"><Icon name="search" /><input class="input" id="q" name="q" value={q.get('q') ?? ''} placeholder="Nombre, DNI o código" /></div></div>
+      <div class="field"><label for="desde">Ventas desde</label><input class="input" type="date" id="desde" name="desde" value={q.get('desde') ?? ''} /></div>
+      <div class="field"><label for="hasta">Hasta</label><input class="input" type="date" id="hasta" name="hasta" value={q.get('hasta') ?? ''} /></div>
+      <div class="field"><label for="estado">Estado</label><select class="input" id="estado" name="estado"><option value="">Todos</option><option value="activo" selected={q.get('estado') === 'activo'}>Activo</option><option value="inactivo" selected={q.get('estado') === 'inactivo'}>Inactivo</option></select></div>
+      <button class="btn btn-primary" type="submit">Aplicar</button>
+      {[...q.keys()].length > 0 && <a class="btn btn-ghost" href="/promotores">Limpiar</a>}
+    </form>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th style="width:48px">#</th><th>Promotor</th><th class="hide-sm">Código / DNI</th><th class="hide-sm">Contacto</th><th class="right">Ventas</th><th class="right hide-sm">Validadas</th><th style="min-width:200px">Monto generado</th><th class="right hide-sm">Cobrado</th><th>Estado</th>{gestionar && <th></th>}</tr></thead>
+      <tbody>
+        {filas.map((p, i) => (
+          <tr data-href={`/promotores/${p.id}`}>
+            <td class="tnum muted">{p.ventas ? i + 1 : '—'}</td>
+            <td><div class="cell-main">{p.apellidos}, {p.nombres}</div><div class="cell-sub">{p.usuario ? `Usuario: ${p.usuario}` : 'Sin acceso al sistema'}{p.ultima_venta ? ` · última venta ${fecha(p.ultima_venta)}` : ''}</div></td>
+            <td class="hide-sm tnum"><span class="chip">{p.codigo}</span><div class="cell-sub">{p.dni}</div></td>
+            <td class="hide-sm"><div class="tnum">{p.celular ?? '—'}</div><div class="cell-sub">{p.correo ?? ''}</div></td>
+            <td class="right tnum cell-main">{entero(p.ventas)}<div class="cell-sub">{totalVentas ? ((p.ventas / totalVentas) * 100).toFixed(0) + '%' : ''}</div></td>
+            <td class="right tnum hide-sm">{entero(p.validadas)}</td>
+            <td><div class="tnum" style="margin-bottom:4px">{soles(p.monto_generado)}</div><div class="progress"><span style={`width:${(Number(p.monto_generado) / max) * 100}%`}></span></div></td>
+            <td class="right tnum hide-sm">{soles(p.cobrado)}</td>
+            <td><EstadoBadge estado={p.estado} tipo="promotor" /></td>
+            {gestionar && <td class="right"><button class="btn btn-sm btn-ghost btn-icon" title="Editar" aria-label="Editar promotor" data-promotor={JSON.stringify({ id: p.id, codigo: p.codigo, nombres: p.nombres, apellidos: p.apellidos, dni: p.dni, celular: p.celular, correo: p.correo, estado: p.estado })}><Icon name="pencil" size="sm" /></button></td>}
+          </tr>
+        ))}
+        {!filas.length && <tr><td colspan="10"><div class="empty"><Icon name="user-round-check" /><b>No hay promotores</b></div></td></tr>}
+      </tbody>
+    </table></div>
+  </section>
+  {gestionar && (
+    <dialog class="modal" id="dlg-prom">
+      <form id="f-prom" novalidate>
+        <div class="modal-head"><h2 id="prom-titulo">Nuevo promotor</h2><button type="button" class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+        <div class="modal-body"><div class="form-grid">
+          <input type="hidden" name="id" />
+          <div class="field c-6" data-campo="nombres"><label for="p-nombres">Nombres <span class="req">*</span></label><input class="input" id="p-nombres" name="nombres" /><span class="error-msg"></span></div>
+          <div class="field c-6" data-campo="apellidos"><label for="p-apellidos">Apellidos <span class="req">*</span></label><input class="input" id="p-apellidos" name="apellidos" /><span class="error-msg"></span></div>
+          <div class="field c-6" data-campo="dni"><label for="p-dni">DNI <span class="req">*</span></label><input class="input tnum" id="p-dni" name="dni" maxlength="8" inputmode="numeric" /><span class="error-msg"></span></div>
+          <div class="field c-6" data-campo="codigo"><label for="p-codigo">Código de promotor <span class="req">*</span></label><input class="input" id="p-codigo" name="codigo" placeholder="PRO-002" /><span class="error-msg"></span></div>
+          <div class="field c-6" data-campo="celular"><label for="p-cel">Celular</label><input class="input tnum" id="p-cel" name="celular" maxlength="9" inputmode="numeric" /><span class="error-msg"></span></div>
+          <div class="field c-6" data-campo="correo"><label for="p-correo">Correo</label><input class="input" type="email" id="p-correo" name="correo" /><span class="error-msg"></span></div>
+          <div class="field c-12"><span class="label">Estado</span><div class="segmented"><label><input type="radio" name="estado" value="activo" checked /><span>Activo</span></label><label><input type="radio" name="estado" value="inactivo" /><span>Inactivo</span></label></div><span class="hint">Un promotor inactivo no aparece al registrar nuevas ventas, pero conserva su historial.</span></div>
+        </div></div>
+        <div class="modal-foot"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+      </form>
+    </dialog>
+  )}
+</AppLayout>
+<script>
+  import { api, ocupado, pintarErrores, toast, toastDiferido } from '../../lib/cliente';
+  const dlg = document.getElementById('dlg-prom') as HTMLDialogElement | null;
+  if (dlg) {
+    const f = document.getElementById('f-prom') as HTMLFormElement;
+    dlg.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+    document.querySelectorAll<HTMLButtonElement>('[data-promotor]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const d = JSON.parse(b.dataset.promotor!);
+      f.reset(); pintarErrores(f, null);
+      document.getElementById('prom-titulo')!.textContent = d ? 'Editar promotor' : 'Nuevo promotor';
+      if (d) for (const [k, v] of Object.entries(d)) { const els = f.querySelectorAll<HTMLInputElement>(`[name=${k}]`); els.forEach((el) => (el.type === 'radio' ? (el.checked = el.value === v) : (el.value = (v ?? '') as string))); }
+      dlg.showModal();
+    }));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body: any = Object.fromEntries(new FormData(f).entries());
+      const id = body.id; delete body.id;
+      const btn = f.querySelector<HTMLButtonElement>('[type=submit]'); ocupado(btn, true);
+      const r = await api(id ? `/api/promotores/${id}` : '/api/promotores', { method: id ? 'PUT' : 'POST', body });
+      ocupado(btn, false);
+      if (!r.ok) { pintarErrores(f, r.data.detalles); return toast(r.data.error ?? 'No se pudo guardar.', 'error'); }
+      dlg.close(); toastDiferido('Promotor guardado.'); location.reload();
+    });
+  }
+</script>

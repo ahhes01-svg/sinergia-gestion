@@ -1,0 +1,60 @@
+---
+import Icon from './Icon.astro';
+interface Props { ventaId: number; conceptos: any[]; montoSugerido?: number | null }
+const { ventaId, conceptos, montoSugerido } = Astro.props;
+---
+<dialog class="modal" id="pago-modal">
+  <form id="pago-form" novalidate data-venta={ventaId} data-monto={montoSugerido ?? ''}>
+    <div class="modal-head"><h2 id="pago-titulo">Registrar pago</h2><button type="button" class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+    <div class="modal-body">
+      <input type="hidden" name="id" />
+      <div class="form-grid">
+        <div class="field c-8" data-campo="conceptoId"><label for="p-concepto">Concepto <span class="req">*</span></label>
+          <select class="input" id="p-concepto" name="conceptoId"><option value="">Selecciona…</option>{conceptos.map((c) => <option value={c.id}>{c.nombre}</option>)}</select><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="numeroCuota"><label for="p-cuota">N.º de cuota</label><input class="input tnum" id="p-cuota" name="numeroCuota" inputmode="numeric" /><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="monto"><label for="p-monto">Monto <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="p-monto" name="monto" inputmode="decimal" /></div><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="fechaVencimiento"><label for="p-venc">Fecha de vencimiento</label><input class="input" type="date" id="p-venc" name="fechaVencimiento" /><span class="error-msg"></span></div>
+        <div class="field c-12" data-campo="estado"><span class="label">Estado</span>
+          <div class="segmented"><label><input type="radio" name="estado" value="pagado" checked /><span>Pagado</span></label><label><input type="radio" name="estado" value="pendiente" /><span>Pendiente</span></label></div></div>
+        <div class="field c-6" data-campo="fechaDeposito" data-pagado><label for="p-dep">Fecha de depósito <span class="req">*</span></label><input class="input" type="date" id="p-dep" name="fechaDeposito" /><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="codigoOperacion" data-pagado><label for="p-op">Código de operación <span class="req">*</span></label><input class="input tnum" id="p-op" name="codigoOperacion" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-12" data-campo="observaciones"><label for="p-obs">Observaciones</label><textarea class="input" id="p-obs" name="observaciones" rows="2"></textarea><span class="error-msg"></span></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="submit" class="btn btn-primary">Guardar pago</button></div>
+  </form>
+</dialog>
+<script>
+  import { api, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
+  const dlg = document.getElementById('pago-modal') as HTMLDialogElement;
+  const f = document.getElementById('pago-form') as HTMLFormElement;
+  const el = (n: string) => f.elements.namedItem(n) as HTMLInputElement;
+  const sync = () => { const pagado = (f.querySelector('[name=estado]:checked') as HTMLInputElement).value === 'pagado'; f.querySelectorAll<HTMLElement>('[data-pagado] .req').forEach((r) => (r.hidden = !pagado)); };
+  f.querySelectorAll('[name=estado]').forEach((r) => r.addEventListener('change', sync));
+  dlg.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  function abrir(d: Record<string, any> | null) {
+    f.reset(); pintarErrores(f, null);
+    document.getElementById('pago-titulo')!.textContent = d?.id ? (d.estado === 'pendiente' ? `Registrar pago${d.numeroCuota ? ' de cuota ' + d.numeroCuota : ''}` : 'Editar pago') : 'Registrar pago';
+    el('id').value = d?.id ?? '';
+    if (d) for (const [k, v] of Object.entries(d)) { if (k === 'estado' || k === 'id') continue; const i = el(k); if (i) i.value = v == null ? '' : String(v); }
+    else if (f.dataset.monto) el('monto').value = f.dataset.monto;
+    (f.querySelector(`[name=estado][value=pagado]`) as HTMLInputElement).checked = true;
+    if (d?.estado === 'pagado') (f.querySelector(`[name=estado][value=pagado]`) as HTMLInputElement).checked = true;
+    if (!el('fechaDeposito').value) el('fechaDeposito').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+    sync(); dlg.showModal();
+  }
+  document.querySelector('[data-nuevo-pago]')?.addEventListener('click', () => abrir(null));
+  document.querySelectorAll<HTMLButtonElement>('[data-editar-pago]').forEach((b) => b.addEventListener('click', () => abrir(JSON.parse(b.dataset.editarPago!))));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const body: Record<string, any> = Object.fromEntries(fd.entries());
+    body.monto = String(body.monto).replace(',', '.');
+    const id = body.id; delete body.id;
+    const b = f.querySelector<HTMLButtonElement>('[type=submit]'); ocupado(b, true);
+    const r = await api(id ? `/api/pagos/${id}` : `/api/ventas/${f.dataset.venta}/pagos`, { method: id ? 'PUT' : 'POST', body });
+    ocupado(b, false);
+    if (!r.ok) { pintarErrores(f, r.data.detalles); return toast(r.data.error ?? 'No se pudo guardar el pago.', 'error'); }
+    dlg.close(); toastDiferido('Pago guardado correctamente.'); location.reload();
+  });
+</script>

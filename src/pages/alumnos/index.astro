@@ -1,0 +1,46 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import Paginacion from '../../components/Paginacion.astro';
+import { listarAlumnos } from '../../server/services/alumnos';
+import { num } from '../../lib/http';
+import { fecha } from '../../lib/format';
+import { SECTORES } from '../../server/validation/comunes';
+
+const u = Astro.locals.usuario!;
+const q = Astro.url.searchParams;
+const res = await listarAlumnos({ q: q.get('q')?.slice(0, 80) ?? undefined, multiples: q.get('multiples') === '1', pagina: num(q.get('pagina')) }, u);
+---
+<AppLayout titulo="Alumnos" seccion="alumnos">
+  <div class="page-head">
+    <div><h1>Alumnos</h1><p>Cada alumno se registra una sola vez por DNI; sus inscripciones y pagos se vinculan a su ficha.</p></div>
+  </div>
+  <section class="panel">
+    <form class="filters" method="get">
+      <div class="field grow"><label for="q">Buscar</label><div class="search-input"><Icon name="search" /><input class="input" id="q" name="q" value={q.get('q') ?? ''} placeholder="DNI o nombres y apellidos" /></div></div>
+      <label class="check" style="height:36px"><input type="checkbox" name="multiples" value="1" checked={q.get('multiples') === '1'} onchange="this.form.requestSubmit()" /> Solo con más de una inscripción</label>
+      <button class="btn btn-primary" type="submit">Buscar</button>
+      {[...q.keys()].length > 0 && <a class="btn btn-ghost" href="/alumnos">Limpiar</a>}
+    </form>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Alumno</th><th>DNI</th><th class="hide-sm">Contacto</th><th class="hide-sm">Ciudad</th><th class="hide-sm">Sector</th><th class="right">Inscripciones</th><th class="hide-sm">Última venta</th></tr></thead>
+        <tbody>
+          {res.rows.map((a) => (
+            <tr data-href={`/alumnos/${a.id}`}>
+              <td><a class="cell-main" href={`/alumnos/${a.id}`} style="color:inherit">{a.apellidos}, {a.nombres}</a><div class="cell-sub">{a.profesion ?? ''}</div></td>
+              <td class="tnum">{a.dni}</td>
+              <td class="hide-sm"><div class="tnum">{a.celular ?? '—'}</div><div class="cell-sub">{a.correo ?? ''}</div></td>
+              <td class="hide-sm">{a.ciudad ?? '—'}</td>
+              <td class="hide-sm">{a.sector ? SECTORES[a.sector as keyof typeof SECTORES] : '—'}</td>
+              <td class="right tnum">{a.inscripciones > 1 ? <span class="badge plain b-registrada">{a.inscripciones}</span> : a.inscripciones}</td>
+              <td class="hide-sm tnum">{fecha(a.ultima_venta)}</td>
+            </tr>
+          ))}
+          {!res.rows.length && <tr><td colspan="7"><div class="empty"><Icon name="users" /><b>No se encontraron alumnos</b>Los alumnos se crean al registrar una venta.</div></td></tr>}
+        </tbody>
+      </table>
+    </div>
+    <Paginacion total={res.total} pagina={res.pagina} porPagina={res.porPagina} url={Astro.url} etiqueta="alumnos" />
+  </section>
+</AppLayout>

@@ -1,0 +1,96 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import { CATALOGOS, esCatalogo, listarCatalogo, type NombreCatalogo } from '../server/services/catalogos';
+import { puede } from '../server/auth/permisos';
+import { fecha } from '../lib/format';
+
+const u = Astro.locals.usuario!;
+if (!puede(u, 'catalogos.gestionar')) return Astro.redirect('/');
+const t = Astro.url.searchParams.get('t') ?? 'programas';
+const actual: NombreCatalogo = esCatalogo(t) ? t : 'programas';
+const def = CATALOGOS[actual];
+const filas = await listarCatalogo(actual);
+const [certs, durs, progs] = await Promise.all([listarCatalogo('certificaciones', true), listarCatalogo('duraciones', true), listarCatalogo('programas', true)]);
+const extras = def.extras as readonly string[];
+---
+<AppLayout titulo="Programas y catálogos" seccion="catalogos">
+  <div class="page-head">
+    <div><h1>Programas y catálogos</h1><p>Los códigos se eligen de estas listas al registrar una venta. Desactiva un elemento en lugar de borrarlo para conservar el historial.</p></div>
+    <div class="actions"><button class="btn btn-primary" data-item="null"><Icon name="plus" size="sm" />Agregar {def.singular}</button></div>
+  </div>
+  <section class="panel">
+    <nav class="tabs" aria-label="Catálogos">
+      {Object.entries(CATALOGOS).map(([k, c]) => <a href={`/catalogos?t=${k}`} aria-current={k === actual ? 'page' : undefined}>{c.titulo}</a>)}
+    </nav>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Código</th><th>Nombre</th>
+        {extras.includes('certificacion_id') && <th>Certificación</th>}{extras.includes('duracion_id') && <th>Duración</th>}
+        {extras.includes('programa_id') && <th>Programa</th>}{extras.includes('fecha_inicio') && <th>Fecha de inicio</th>}
+        {extras.includes('meses') && <th class="right">Meses</th>}{extras.includes('genera_cuotas') && <th>Genera cuotas</th>}
+        <th class="right">Orden</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {filas.map((f) => (
+          <tr style={f.activo ? '' : 'opacity:.6'}>
+            <td><span class="chip">{f.codigo}</span></td><td class="cell-main">{f.nombre}</td>
+            {extras.includes('certificacion_id') && <td>{f.certificacion ?? '—'}</td>}{extras.includes('duracion_id') && <td>{f.duracion ?? '—'}</td>}
+            {extras.includes('programa_id') && <td>{f.programa ?? <span class="muted">Todos</span>}</td>}{extras.includes('fecha_inicio') && <td class="tnum">{fecha(f.fecha_inicio)}</td>}
+            {extras.includes('meses') && <td class="right tnum">{f.meses}</td>}{extras.includes('genera_cuotas') && <td>{f.genera_cuotas ? 'Sí' : 'No'}</td>}
+            <td class="right tnum">{f.orden}</td>
+            <td><span class:list={['badge', f.activo ? 'b-activo' : 'b-inactivo']}>{f.activo ? 'Activo' : 'Inactivo'}</span></td>
+            <td class="right"><button class="btn btn-sm btn-ghost btn-icon" aria-label="Editar" title="Editar" data-item={JSON.stringify(f)}><Icon name="pencil" size="sm" /></button></td>
+          </tr>
+        ))}
+        {!filas.length && <tr><td colspan="10"><div class="empty"><Icon name="layers" /><b>Sin registros</b>Agrega el primer elemento de este catálogo.</div></td></tr>}
+      </tbody>
+    </table></div>
+  </section>
+
+  <dialog class="modal" id="dlg-cat">
+    <form id="f-cat" novalidate data-catalogo={actual}>
+      <div class="modal-head"><h2 id="cat-titulo"></h2><button type="button" class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+      <div class="modal-body"><div class="form-grid">
+        <input type="hidden" name="id" />
+        <div class="field c-4" data-campo="codigo"><label for="c-codigo">Código <span class="req">*</span></label><input class="input" id="c-codigo" name="codigo" style="text-transform:uppercase" /><span class="error-msg"></span></div>
+        <div class="field c-8" data-campo="nombre"><label for="c-nombre">Nombre <span class="req">*</span></label><input class="input" id="c-nombre" name="nombre" /><span class="error-msg"></span></div>
+        {extras.includes('certificacion_id') && <div class="field c-6" data-campo="certificacion_id"><label for="c-cert">Certificación por defecto</label><select class="input" id="c-cert" name="certificacion_id"><option value="">—</option>{certs.map((c) => <option value={c.id}>{c.codigo} · {c.nombre}</option>)}</select></div>}
+        {extras.includes('duracion_id') && <div class="field c-6" data-campo="duracion_id"><label for="c-dur">Duración por defecto</label><select class="input" id="c-dur" name="duracion_id"><option value="">—</option>{durs.map((c) => <option value={c.id}>{c.nombre}</option>)}</select></div>}
+        {extras.includes('programa_id') && <div class="field c-12" data-campo="programa_id"><label for="c-prog">Programa</label><select class="input" id="c-prog" name="programa_id"><option value="">Disponible para todos los programas</option>{progs.map((c) => <option value={c.id}>{c.codigo} · {c.nombre}</option>)}</select></div>}
+        {extras.includes('fecha_inicio') && <div class="field c-6" data-campo="fecha_inicio"><label for="c-fi">Fecha de inicio</label><input class="input" type="date" id="c-fi" name="fecha_inicio" /></div>}
+        {extras.includes('meses') && <div class="field c-6" data-campo="meses"><label for="c-meses">Meses <span class="req">*</span></label><input class="input" id="c-meses" name="meses" inputmode="numeric" /><span class="error-msg"></span></div>}
+        {extras.includes('genera_cuotas') && <div class="field c-12"><label class="check"><input type="checkbox" name="genera_cuotas" /> Genera cronograma de cuotas mensuales (financiado)</label></div>}
+        <div class="field c-4" data-campo="orden"><label for="c-orden">Orden</label><input class="input" id="c-orden" name="orden" inputmode="numeric" value="0" /><span class="error-msg"></span></div>
+        <div class="field c-8" style="justify-content:flex-end"><label class="check"><input type="checkbox" name="activo" checked /> Activo (disponible al registrar ventas)</label></div>
+      </div></div>
+      <div class="modal-foot"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div>
+    </form>
+  </dialog>
+</AppLayout>
+<script>
+  import { api, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
+  const dlg = document.getElementById('dlg-cat') as HTMLDialogElement;
+  const f = document.getElementById('f-cat') as HTMLFormElement;
+  const singular = document.querySelector('[data-item="null"]')!.textContent!.trim().replace(/^Agregar /, '');
+  dlg.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  document.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((b) => b.addEventListener('click', () => {
+    const d = JSON.parse(b.dataset.item!);
+    f.reset(); pintarErrores(f, null);
+    document.getElementById('cat-titulo')!.textContent = d ? `Editar ${singular}` : `Agregar ${singular}`;
+    if (d) for (const el of f.querySelectorAll<HTMLInputElement>('[name]')) {
+      const v = d[el.name];
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : String(v);
+    }
+    dlg.showModal();
+  }));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body: any = {};
+    for (const el of f.querySelectorAll<HTMLInputElement>('[name]')) body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    const id = body.id; delete body.id;
+    const btn = f.querySelector<HTMLButtonElement>('[type=submit]'); ocupado(btn, true);
+    const r = await api(`/api/catalogos/${f.dataset.catalogo}${id ? '/' + id : ''}`, { method: id ? 'PUT' : 'POST', body });
+    ocupado(btn, false);
+    if (!r.ok) { pintarErrores(f, r.data.detalles); return toast(r.data.error ?? 'No se pudo guardar.', 'error'); }
+    dlg.close(); toastDiferido('Catálogo actualizado.'); location.reload();
+  });
+</script>

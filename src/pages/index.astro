@@ -1,0 +1,113 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import Grafico from '../components/Grafico.astro';
+import EstadoBadge from '../components/EstadoBadge.astro';
+import { indicadores } from '../server/services/dashboard';
+import { soles, entero, fechaHora, fechaLarga, mesCorto } from '../lib/format';
+
+const u = Astro.locals.usuario!;
+const d = await indicadores(u);
+const k = d.kpi;
+const variacion = k.ventas_mes_anterior ? (k.ventas_mes - k.ventas_mes_anterior) / k.ventas_mes_anterior : null;
+const diaHoy = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', day: 'numeric' }).format(new Date()));
+const comp = d.comparacion.filter((r) => r.dia <= 31);
+const saludo = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date())); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
+const sinDatos = k.total_ventas === 0;
+---
+<AppLayout titulo="Dashboard" seccion="dashboard">
+  <div class="page-head">
+    <div>
+      <h1>{saludo}, {u.nombre.split(' ')[0]}</h1>
+      <p>{u.rol === 'vendedor' ? 'Resumen de tus ventas' : 'Resumen de la actividad comercial'} · {fechaLarga(new Date())}</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/reportes"><Icon name="bar-chart-3" size="sm" />Reportes</a>
+      <a class="btn btn-primary" href="/ventas/nueva"><Icon name="plus" size="sm" />Registrar venta</a>
+    </div>
+  </div>
+
+  {(k.por_validar > 0 || k.observadas > 0 || k.borradores > 0) && (
+    <div class="pendientes">
+      {k.por_validar > 0 && u.rol !== 'vendedor' && <a href="/ventas?estado=pendiente_validacion"><Icon name="list-checks" size="sm" /><b>{k.por_validar}</b> por validar</a>}
+      {k.observadas > 0 && <a href="/ventas?estado=observada"><Icon name="triangle-alert" size="sm" /><b>{k.observadas}</b> observadas</a>}
+      {k.borradores > 0 && <a href="/ventas?estado=borrador"><Icon name="file-text" size="sm" /><b>{k.borradores}</b> borradores por completar</a>}
+      {Number(k.monto_vencido) > 0 && <a href="/pagos?vencidos=1"><Icon name="clock" size="sm" /><b>{soles(k.monto_vencido)}</b> en cuotas vencidas</a>}
+    </div>
+  )}
+
+  <div class="kpis" style="margin-bottom:16px">
+    <a class="kpi" href="/ventas"><div class="kpi-label">Total de ventas</div><div class="kpi-value">{entero(k.total_ventas)}</div><div class="kpi-sub">Registradas y vigentes</div></a>
+    <a class="kpi" href={`/ventas?desde=${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())}`}><div class="kpi-label">Ventas del día</div><div class="kpi-value">{entero(k.ventas_hoy)}</div><div class="kpi-sub">Hoy</div></a>
+    <div class="kpi"><div class="kpi-label">Ventas del mes</div><div class="kpi-value">{entero(k.ventas_mes)}</div>
+      <div class="kpi-sub">{variacion == null ? `${soles(k.monto_mes)} comprometidos` : <span class={variacion >= 0 ? 'trend-up' : 'trend-down'}>{variacion >= 0 ? '▲' : '▼'} {Math.abs(variacion * 100).toFixed(0)}% vs. mes anterior</span>}</div></div>
+    <a class="kpi" href="/alumnos"><div class="kpi-label">Alumnos inscritos</div><div class="kpi-value">{entero(k.alumnos)}</div><div class="kpi-sub">Con al menos una inscripción</div></a>
+    <a class="kpi" href="/pagos?estado=pagado"><div class="kpi-label">Ingresos registrados</div><div class="kpi-value">{soles(k.ingresos)}</div><div class="kpi-sub">{soles(k.ingresos_mes)} este mes</div></a>
+    <a class="kpi" href="/pagos?vencidos=1"><div class="kpi-label">Ventas pendientes de pago</div><div class="kpi-value">{entero(k.ventas_pendientes_pago)}</div><div class="kpi-sub">Con pago inicial o cuotas vencidas</div></a>
+    <div class="kpi"><div class="kpi-label">Promotor con más ventas</div><div class="kpi-value" style="font-size:17px;margin-top:9px">{d.porPromotor[0]?.etiqueta ?? '—'}</div><div class="kpi-sub">{d.porPromotor[0] ? `${d.porPromotor[0].ventas} ventas en 12 meses` : 'Sin ventas'}</div></div>
+    <div class="kpi"><div class="kpi-label">Principal origen de referido</div><div class="kpi-value" style="font-size:17px;margin-top:9px">{d.porOrigen[0]?.etiqueta ?? '—'}</div><div class="kpi-sub">{d.porOrigen[0] ? `${d.porOrigen[0].ventas} ventas en 12 meses` : 'Sin ventas'}</div></div>
+  </div>
+
+  {sinDatos ? (
+    <section class="panel"><div class="empty" style="padding:64px 16px"><Icon name="bar-chart-3" /><b>Aún no hay ventas registradas</b><p>Los gráficos se generan automáticamente con las ventas que se registren.</p><p style="margin-top:14px"><a class="btn btn-primary" href="/ventas/nueva">Registrar la primera venta</a></p></div></section>
+  ) : (
+  <div class="grid dash">
+    <section class="panel span-2">
+      <header class="panel-head"><h2>Evolución mensual de ventas</h2><span class="muted">Últimos 12 meses</span></header>
+      <div class="panel-body"><Grafico id="g-mensual" tipo="bar" etiquetas={d.mensual.map((m) => mesCorto(m.mes))} series={[{ nombre: 'Ventas', datos: d.mensual.map((m) => m.ventas) }]} /></div>
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>Comparación por periodo</h2><span class="muted">Acumulado del mes</span></header>
+      <div class="panel-body"><Grafico id="g-comp" tipo="line" etiquetas={comp.map((c) => String(c.dia))}
+        series={[{ nombre: 'Mes actual', datos: comp.map((c) => (c.dia <= diaHoy ? c.actual : null) as any) }, { nombre: 'Mes anterior', datos: comp.map((c) => c.anterior), tenue: true }]} /></div>
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>Ventas por programa</h2></header>
+      <div class="panel-body"><Grafico id="g-prog" tipo="barh" alto="sm" etiquetas={d.porPrograma.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porPrograma.map((x) => x.ventas) }]} /></div>
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>Ventas por modalidad</h2></header>
+      <div class="panel-body"><Grafico id="g-mod" tipo="doughnut" alto="sm" etiquetas={d.porModalidad.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porModalidad.map((x) => x.ventas) }]} /></div>
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>Origen de referido</h2></header>
+      <div class="panel-body"><Grafico id="g-orig" tipo="doughnut" alto="sm" etiquetas={d.porOrigen.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porOrigen.map((x) => x.ventas) }]} /></div>
+    </section>
+    {u.rol !== 'vendedor' && (
+    <section class="panel span-2">
+      <header class="panel-head"><h2>Ventas por promotor</h2><a class="small" href="/promotores">Ver ranking</a></header>
+      <div class="panel-body"><Grafico id="g-prom" tipo="barh" etiquetas={d.porPromotor.map((x) => x.etiqueta)} series={[{ nombre: 'Monto comprometido', datos: d.porPromotor.map((x) => Number(x.monto)) }]} moneda /></div>
+    </section>
+    )}
+    <section class:list={['panel', u.rol === 'vendedor' ? 'span-2' : '']}>
+      <header class="panel-head"><h2>Últimas ventas</h2><a class="small" href="/ventas">Ver todas</a></header>
+      <ul class="recientes">
+        {d.recientes.map((r) => (
+          <li><a href={`/ventas/${r.id}`}>
+            <span class="tnum n">N.º {r.numero}</span>
+            <span class="who"><b>{r.alumno ?? '—'}</b><small>{r.programa ?? 'Sin programa'} · {fechaHora(r.fecha_registro)}</small></span>
+            <EstadoBadge estado={r.estado} />
+          </a></li>
+        ))}
+      </ul>
+    </section>
+  </div>
+  )}
+</AppLayout>
+<style>
+  .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .span-2 { grid-column: span 2; }
+  .pendientes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pendientes a { display: inline-flex; gap: 7px; align-items: center; padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-700); font-size: 13px; }
+  .pendientes a:hover { border-color: var(--navy-600); text-decoration: none; color: var(--navy-800); }
+  .pendientes .icon { color: var(--gold-600); }
+  .recientes { list-style: none; margin: 0; padding: 4px 0; }
+  .recientes a { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; padding: 9px 18px; color: inherit; }
+  .recientes a:hover { background: var(--hover); text-decoration: none; }
+  .recientes .n { font-size: 12.5px; color: var(--ink-500); }
+  .recientes .who { min-width: 0; }
+  .recientes b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recientes small { color: var(--ink-500); font-size: 12px; }
+  @media (max-width: 1180px) { .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 900px) { .dash { grid-template-columns: 1fr; } .span-2 { grid-column: auto; } }
+</style>

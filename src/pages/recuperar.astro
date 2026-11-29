@@ -1,0 +1,33 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AuthLayout titulo="Recuperar contraseña">
+  <a href="/login" class="small row" style="margin-bottom:18px"><Icon name="chevron-left" size="sm" />Volver al inicio de sesión</a>
+  <h1>Recuperar contraseña</h1>
+  <p>Ingresa tu usuario o correo y te indicaremos cómo crear una nueva contraseña.</p>
+  <div class="alert alert-ok" id="ok" hidden style="margin-bottom:16px"><Icon name="circle-check" /><span></span></div>
+  <form id="f" class="stack" novalidate>
+    <div class="field" data-campo="identificador">
+      <label for="identificador">Usuario o correo electrónico</label>
+      <input class="input" id="identificador" name="identificador" required autofocus />
+      <span class="error-msg">Ingresa tu usuario o correo.</span>
+    </div>
+    <button class="btn btn-primary" type="submit" style="height:40px">Solicitar recuperación</button>
+  </form>
+</AuthLayout>
+<script>
+  import { api, ocupado, toast } from '../lib/cliente';
+  const f = document.getElementById('f') as HTMLFormElement;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (f.identificador as HTMLInputElement).value.trim();
+    f.querySelector('.field')!.classList.toggle('invalid', !v);
+    if (!v) return;
+    const b = f.querySelector<HTMLButtonElement>('button'); ocupado(b, true);
+    const r = await api('/api/auth/recuperar', { body: { identificador: v } });
+    ocupado(b, false);
+    if (!r.ok) return toast(r.data.error ?? 'Error', 'error');
+    const ok = document.getElementById('ok')!; ok.querySelector('span')!.textContent = r.data.mensaje; ok.hidden = false; f.hidden = true;
+  });
+</script>

@@ -1,0 +1,95 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import EstadoBadge from '../../components/EstadoBadge.astro';
+import Historial from '../../components/Historial.astro';
+import { obtenerAlumno } from '../../server/services/alumnos';
+import { historial } from '../../server/services/auditoria';
+import { HttpError } from '../../server/auth/permisos';
+import { soles, fecha, fechaHora } from '../../lib/format';
+import { SECTORES, GRADOS_ACADEMICOS } from '../../server/validation/comunes';
+
+const u = Astro.locals.usuario!;
+let d;
+try { d = await obtenerAlumno(Number(Astro.params.id), u); }
+catch (e) { if (e instanceof HttpError) return Astro.redirect('/alumnos'); throw e; }
+const { alumno: a, ventas, pagos } = d;
+const hist = await historial('alumno', a.id);
+const hoy = new Date().toISOString().slice(0, 10);
+const cobrado = pagos.filter((p) => p.estado === 'pagado').reduce((s, p) => s + Number(p.monto), 0);
+const datos = { dni: a.dni, apellidos: a.apellidos, nombres: a.nombres, correo: a.correo, celular: a.celular, telefonoReferencia: a.telefono_referencia, parentescoReferencia: a.parentesco_referencia, ciudad: a.ciudad, sector: a.sector, profesion: a.profesion, gradoAcademico: a.grado_academico, edad: a.edad, direccion: a.direccion };
+const campos: [string, string, string, number][] = [
+  ['dni', 'DNI', 'text', 4], ['apellidos', 'Apellidos', 'text', 4], ['nombres', 'Nombres', 'text', 4], ['correo', 'Correo electrónico', 'email', 6], ['celular', 'Celular', 'text', 3], ['edad', 'Edad', 'text', 3],
+  ['telefonoReferencia', 'N.º de referencia', 'text', 3], ['parentescoReferencia', 'Parentesco', 'text', 3], ['ciudad', 'Ciudad', 'text', 6], ['profesion', 'Profesión', 'text', 6], ['direccion', 'Dirección', 'text', 12],
+];
+const req = new Set(['dni', 'apellidos', 'nombres', 'celular', 'ciudad']);
+---
+<AppLayout titulo={`${a.apellidos}, ${a.nombres}`} seccion="alumnos">
+  <div class="page-head">
+    <div>
+      <div class="crumbs"><a href="/alumnos">Alumnos</a><Icon name="chevron-right" size="sm" />DNI {a.dni}</div>
+      <h1>{a.apellidos}, {a.nombres}</h1>
+      <p>{ventas.length} inscripción(es) · Registrado el {fecha(a.creado_en)}{a.actualizado_por_nombre ? ` · Actualizado por ${a.actualizado_por_nombre} el ${fechaHora(a.actualizado_en)}` : ''}</p>
+    </div>
+    <div class="actions"><button class="btn" id="btn-editar"><Icon name="pencil" size="sm" />Actualizar datos</button><a class="btn btn-primary" href="/ventas/nueva"><Icon name="plus" size="sm" />Nueva venta</a></div>
+  </div>
+  <div class="ficha">
+    <div class="stack">
+      <section class="panel">
+        <header class="panel-head"><h2>Datos personales</h2></header>
+        <div class="panel-body"><dl class="dl">
+          {[['DNI', a.dni], ['Correo', a.correo], ['Celular', a.celular], ['N.º de referencia', a.telefono_referencia ? `${a.telefono_referencia}${a.parentesco_referencia ? ` (${a.parentesco_referencia})` : ''}` : null], ['Ciudad', a.ciudad], ['Sector', a.sector ? SECTORES[a.sector as keyof typeof SECTORES] : null], ['Profesión', a.profesion], ['Grado académico', a.grado_academico], ['Edad', a.edad != null ? `${a.edad} años` : null], ['Dirección', a.direccion]].map(([k, v]) =>
+            <div><dt>{k}</dt><dd class:list={[!v && 'empty-val']}>{v ?? 'Sin información'}</dd></div>)}
+        </dl></div>
+      </section>
+      <section class="panel">
+        <header class="panel-head"><h2>Programas inscritos</h2></header>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>N.º</th><th>Fecha</th><th>Programa / cursos</th><th class="hide-sm">Ciclo</th><th class="hide-sm">Promotor</th><th class="right">Monto</th><th>Estado</th></tr></thead>
+          <tbody>{ventas.map((v) => (
+            <tr data-href={`/ventas/${v.id}`}><td class="tnum cell-main">{v.numero}</td><td class="tnum nowrap">{fecha(v.fecha_registro)}</td>
+              <td>{v.programa && <span class="chip">{v.programa}</span>} {v.programa_nombre}<div class="cell-sub">{v.cursos} · {v.modalidad}</div></td>
+              <td class="hide-sm">{v.ciclo}</td><td class="hide-sm">{v.promotor}</td><td class="right tnum">{soles(v.monto_total)}</td><td><EstadoBadge estado={v.estado} /></td></tr>))}
+          </tbody></table></div>
+      </section>
+      <section class="panel">
+        <header class="panel-head"><h2>Historial de pagos</h2><span class="muted small">Cobrado: <b class="tnum">{soles(cobrado)}</b></span></header>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Venta</th><th>Concepto</th><th>Vencimiento</th><th>Depósito</th><th class="hide-sm">Operación</th><th class="right">Monto</th><th>Estado</th></tr></thead>
+          <tbody>{pagos.map((p) => (
+            <tr><td class="tnum"><a href={`/ventas/${p.venta_id}`}>N.º {p.venta_numero}</a></td><td>{p.concepto}{p.numero_cuota ? <div class="cell-sub">Cuota {p.numero_cuota}</div> : null}</td>
+              <td class="tnum nowrap">{fecha(p.fecha_vencimiento)}</td><td class="tnum nowrap">{fecha(p.fecha_deposito)}</td><td class="hide-sm tnum">{p.codigo_operacion ?? '—'}</td>
+              <td class="right tnum">{soles(p.monto)}</td><td><EstadoBadge estado={p.estado} tipo="pago" vencido={!!(p.estado === 'pendiente' && p.fecha_vencimiento && p.fecha_vencimiento < hoy)} /></td></tr>))}
+            {!pagos.length && <tr><td colspan="7" class="empty">Sin pagos registrados.</td></tr>}
+          </tbody></table></div>
+      </section>
+    </div>
+    <aside class="panel">
+      <header class="panel-head"><h2>Trazabilidad de datos</h2></header>
+      <div class="panel-body"><Historial eventos={hist} /></div>
+    </aside>
+  </div>
+
+  <dialog class="modal wide" id="dlg-alumno">
+    <form id="f-alumno" novalidate data-api={`/api/alumnos/${a.id}`} data-method="PUT">
+      <div class="modal-head"><h2>Actualizar datos del alumno</h2><button type="button" class="btn btn-ghost btn-icon" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+      <div class="modal-body"><div class="form-grid">
+        {campos.map(([k, l, t, c]) => <div class={`field c-${c}`} data-campo={k}><label for={`a-${k}`}>{l}{req.has(k) && <span class="req"> *</span>}</label><input class="input" id={`a-${k}`} name={k} type={t as 'text'} value={(datos as any)[k] ?? ''} /><span class="error-msg"></span></div>)}
+        <div class="field c-6" data-campo="sector"><label for="a-sector">Sector <span class="req">*</span></label><select class="input" id="a-sector" name="sector">{Object.entries(SECTORES).map(([k, v]) => <option value={k} selected={a.sector === k}>{v}</option>)}</select><span class="error-msg"></span></div>
+        <div class="field c-6" data-campo="gradoAcademico"><label for="a-grado">Grado académico</label><select class="input" id="a-grado" name="gradoAcademico"><option value="">—</option>{GRADOS_ACADEMICOS.map((g) => <option selected={a.grado_academico === g}>{g}</option>)}</select><span class="error-msg"></span></div>
+      </div><p class="small muted" style="margin-top:12px">Los cambios se guardan en el historial con tu usuario, la fecha y el valor anterior.</p></div>
+      <div class="modal-foot"><button type="button" class="btn" data-cerrar>Cancelar</button><button type="submit" class="btn btn-primary">Guardar cambios</button></div>
+    </form>
+  </dialog>
+</AppLayout>
+<style>
+  .ficha { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .ficha { grid-template-columns: 1fr; } }
+</style>
+<script>
+  import { formularioApi, toastDiferido } from '../../lib/cliente';
+  const dlg = document.getElementById('dlg-alumno') as HTMLDialogElement;
+  document.getElementById('btn-editar')!.addEventListener('click', () => dlg.showModal());
+  dlg.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  formularioApi(document.getElementById('f-alumno') as HTMLFormElement, { alGuardar: () => { toastDiferido('Datos del alumno actualizados.'); location.reload(); } });
+</script>

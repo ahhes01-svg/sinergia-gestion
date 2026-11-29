@@ -1,0 +1,24 @@
+---
+interface Props { total: number; pagina: number; porPagina: number; url: URL; etiqueta?: string }
+const { total, pagina, porPagina, url, etiqueta = 'registros' } = Astro.props;
+const paginas = Math.max(1, Math.ceil(total / porPagina));
+const enlace = (p: number) => { const u = new URL(url); u.searchParams.set('pagina', String(p)); return u.pathname + u.search; };
+const desde = total ? (pagina - 1) * porPagina + 1 : 0;
+const hasta = Math.min(pagina * porPagina, total);
+const visibles: (number | '…')[] = [];
+for (let p = 1; p <= paginas; p++) {
+  if (p === 1 || p === paginas || Math.abs(p - pagina) <= 1) visibles.push(p);
+  else if (visibles[visibles.length - 1] !== '…') visibles.push('…');
+}
+import Icon from './Icon.astro';
+---
+<div class="table-foot">
+  <span>{total ? `Mostrando ${desde}–${hasta} de ${total} ${etiqueta}` : `Sin ${etiqueta}`}</span>
+  {paginas > 1 && (
+    <nav class="pager" aria-label="Paginación">
+      {pagina > 1 ? <a href={enlace(pagina - 1)} aria-label="Anterior"><Icon name="chevron-left" size="sm" /></a> : <span class="disabled"><Icon name="chevron-left" size="sm" /></span>}
+      {visibles.map((p) => p === '…' ? <span>…</span> : p === pagina ? <span class="current" aria-current="page">{p}</span> : <a href={enlace(p)}>{p}</a>)}
+      {pagina < paginas ? <a href={enlace(pagina + 1)} aria-label="Siguiente"><Icon name="chevron-right" size="sm" /></a> : <span class="disabled"><Icon name="chevron-right" size="sm" /></span>}
+    </nav>
+  )}
+</div>

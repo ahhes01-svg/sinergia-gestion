@@ -1,0 +1,29 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import VentaForm from '../../../components/VentaForm.astro';
+import Icon from '../../../components/Icon.astro';
+import { catalogosActivos } from '../../../server/services/catalogos';
+import { promotoresActivos } from '../../../server/services/promotores';
+import { obtenerVenta, puedeEditar, ventaAFormulario } from '../../../server/services/ventas';
+import { HttpError } from '../../../server/auth/permisos';
+
+const u = Astro.locals.usuario!;
+let d;
+try { d = await obtenerVenta(Number(Astro.params.id), u); }
+catch (e) { if (e instanceof HttpError) return Astro.redirect('/ventas?error=' + e.status); throw e; }
+if (!puedeEditar(d.venta as any, u)) return Astro.redirect(`/ventas/${d.venta.id}?error=403`);
+const [catalogos, promotoresAct] = await Promise.all([catalogosActivos(), promotoresActivos()]);
+// Mantener opciones históricas aunque hoy estén inactivas
+const promotores = promotoresAct.some((p) => p.id === d.venta.promotor_id) || !d.venta.promotor_id ? promotoresAct
+  : [...promotoresAct, { id: d.venta.promotor_id, nombres: d.venta.promotor, apellidos: '(inactivo)', dni: d.venta.promotor_dni, codigo: d.venta.promotor_codigo }];
+---
+<AppLayout titulo={`Editar venta N.º ${d.venta.numero}`} seccion="ventas">
+  <div class="page-head">
+    <div>
+      <div class="crumbs"><a href="/ventas">Ventas</a><Icon name="chevron-right" size="sm" /><a href={`/ventas/${d.venta.id}`}>N.º {d.venta.numero}</a><Icon name="chevron-right" size="sm" />Editar</div>
+      <h1>{d.venta.estado === 'borrador' ? 'Completar borrador' : 'Editar venta'} N.º {d.venta.numero}</h1>
+      <p>Los cambios quedan registrados en el historial de la venta.</p>
+    </div>
+  </div>
+  <VentaForm catalogos={catalogos} promotores={promotores} inicial={ventaAFormulario(d)} venta={d.venta as any} />
+</AppLayout>

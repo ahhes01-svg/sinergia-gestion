@@ -1,0 +1,14 @@
+---
+import Icon from './Icon.astro';
+interface Props { campo: string; url: URL; class?: string }
+const { campo, url, class: cls } = Astro.props;
+const actual = url.searchParams.get('orden');
+const dir = url.searchParams.get('dir') ?? 'desc';
+const u = new URL(url);
+u.searchParams.set('orden', campo);
+u.searchParams.set('dir', actual === campo && dir === 'desc' ? 'asc' : 'desc');
+u.searchParams.delete('pagina');
+---
+<th class={cls} aria-sort={actual === campo ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+  <a href={u.pathname + u.search}><slot />{actual === campo ? <Icon name={dir === 'asc' ? 'chevron-up' : 'chevron-down'} size="sm" /> : <Icon name="arrow-up-down" size="sm" class="muted" />}</a>
+</th>

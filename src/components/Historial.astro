@@ -1,0 +1,45 @@
+---
+import { fechaHora } from '../lib/format';
+interface Props { eventos: any[] }
+const { eventos } = Astro.props;
+const ACCION: Record<string, string> = {
+  crear: 'Registró la venta', crear_borrador: 'Guardó como borrador', editar: 'Editó la información', validar: 'Validó la venta',
+  observar: 'Observó la venta', anular: 'Anuló la venta', enviar_validacion: 'Envió a validación', registrar: 'Registró',
+  registrar_pago: 'Registró un pago', editar_pago: 'Actualizó un pago', anular_pago: 'Anuló un pago',
+};
+const CAMPOS: Record<string, string> = {
+  tipo_comprobante: 'comprobante', origen_referido_id: 'origen', promotor_id: 'promotor', ciclo_id: 'ciclo', programa_id: 'programa',
+  certificacion_id: 'certificación', modalidad_id: 'modalidad', duracion_id: 'duración', fecha_inicio: 'fecha de inicio', promocion_id: 'promoción',
+  fecha_primer_pago: 'fecha de pago mensual', monto_mensualidad: 'mensualidad', numero_cuotas: 'cuotas', monto_total: 'total', se_inscribe_con: 'se inscribe con',
+  observaciones_economicas: 'obs. de pago', observaciones: 'observaciones', estado: 'estado', alumno_id: 'alumno', cursos: 'cursos',
+  apellidos: 'apellidos', nombres: 'nombres', correo: 'correo', celular: 'celular', telefono_referencia: 'n.º referencia', parentesco_referencia: 'parentesco',
+  ciudad: 'ciudad', sector: 'sector', profesion: 'profesión', grado_academico: 'grado académico', edad: 'edad', direccion: 'dirección', dni: 'DNI',
+  monto: 'monto', fecha_deposito: 'fecha de depósito', codigo_operacion: 'cód. operación', fecha_vencimiento: 'vencimiento', concepto_id: 'concepto',
+};
+function detalle(e: any): string | null {
+  const c = e.cambios;
+  if (!c || typeof c !== 'object' || e.accion === 'crear' || e.accion === 'crear_borrador') return null;
+  if (e.accion === 'registrar_pago') return [c.codigo_operacion && `Op. ${c.codigo_operacion}`, c.monto != null && `S/ ${Number(c.monto).toFixed(2)}`].filter(Boolean).join(' · ') || null;
+  const campos = Object.entries(c).filter(([k, v]) => k !== 'pago' && v && typeof v === 'object' && 'antes' in (v as any));
+  if (!campos.length) return null;
+  return campos.map(([k, v]: [string, any]) => {
+    const fmt = (x: unknown) => (x == null || x === '' ? '∅' : Array.isArray(x) ? x.join(', ') : String(x));
+    return k.endsWith('_id') || k === 'cursos' ? CAMPOS[k] ?? k : `${CAMPOS[k] ?? k}: ${fmt(v.antes)} → ${fmt(v.despues)}`;
+  }).join(' · ');
+}
+---
+{eventos.length ? (
+  <ol class="timeline">
+    {eventos.map((e) => {
+      const det = detalle(e);
+      return (
+        <li>
+          <div class="t-head"><b>{e.usuario ?? 'Sistema'}</b> · {ACCION[e.accion] ?? e.accion}</div>
+          <div class="t-meta">{fechaHora(e.creado_en)}</div>
+          {det && <div class="t-body">Cambió {det}</div>}
+          {e.motivo && <div class="t-body">Motivo: {e.motivo}</div>}
+        </li>
+      );
+    })}
+  </ol>
+) : <p class="muted small">Sin eventos registrados.</p>}
