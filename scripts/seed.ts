@@ -2,8 +2,11 @@
  * Semilla inicial: catálogos base, promotora de referencia y usuarios iniciales.
  * Es idempotente (ON CONFLICT DO NOTHING). Las contraseñas iniciales se leen de variables de entorno.
  */
-import { sql } from '../src/server/db/client.ts';
 import { hashPassword } from '../src/server/auth/password.ts';
+// Para cambios de esquema se prefiere la conexión directa (sin pooler) si existe.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+const { sql } = await import('../src/server/db/client.ts');
+
 
 const cat = async (tabla: string, filas: Record<string, unknown>[]) => {
   for (const f of filas) await sql`INSERT INTO ${sql(tabla)} ${sql(f as any)} ON CONFLICT (codigo) DO NOTHING`;

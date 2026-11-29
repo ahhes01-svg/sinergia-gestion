@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sql } from '../src/server/db/client.ts';
+// Para cambios de esquema se prefiere la conexión directa (sin pooler) si existe.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+const { sql } = await import('../src/server/db/client.ts');
+
 
 const dir = join(import.meta.dirname, '../src/server/db/migrations');
 await sql`CREATE TABLE IF NOT EXISTS _migraciones (nombre text PRIMARY KEY, aplicada_en timestamptz NOT NULL DEFAULT now())`;
