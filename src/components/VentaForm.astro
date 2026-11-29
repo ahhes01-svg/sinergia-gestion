@@ -33,6 +33,11 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   <script type="application/json" id="inicial-data" set:html={JSON.stringify(inicial)} />
 
   <div class="venta-sections">
+    <ol class="stepper" aria-label="Pasos del registro">
+      {[['venta', 'Venta'], ['alumno', 'Alumno'], ['academica', 'Programa'], ['economica', 'Pagos'], ['control', 'Revisar']].map(([k, t], i) => (
+        <li><button type="button" data-paso={k} disabled={i > 0 && esBorrador && !inicial}><span class="dot"><i>{i + 1}</i></span><span class="lbl">{t}</span></button></li>
+      ))}
+    </ol>
     <!-- A. Información de la venta -->
     <section class="panel fsec" id="sec-venta" data-sec="venta">
       <header class="panel-head"><div class="row"><span class="sec-n">A</span><h2>Información de la venta</h2></div><span class="sec-state" aria-live="polite"></span></header>
@@ -249,8 +254,9 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
 
     <!-- E. Observaciones y control -->
     <section class="panel fsec" id="sec-control" data-sec="control">
-      <header class="panel-head"><div class="row"><span class="sec-n">E</span><h2>Observaciones y control</h2></div></header>
+      <header class="panel-head"><div class="row"><span class="sec-n">E</span><h2>Revisa y confirma</h2></div></header>
       <div class="panel-body form-grid">
+        <div class="c-12" id="resumen-final"></div>
         <div class="field c-12" data-campo="observaciones"><label for="observaciones">Observaciones generales</label><textarea class="input" id="observaciones" name="observaciones" rows="3"></textarea><span class="error-msg"></span></div>
         <dl class="dl cols-4 c-12">
           <div><dt>Usuario que registra</dt><dd>{venta?.registrado_por_nombre ?? u.nombre}</dd></div>
@@ -260,26 +266,26 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
         </dl>
       </div>
     </section>
+    <div class="step-nav">
+      <button type="button" class="btn btn-ghost" id="paso-atras"><Icon name="chevron-left" size="sm" />Atrás</button>
+      <span class="step-count" id="paso-texto"></span>
+      <button type="button" class="btn btn-primary btn-lg" id="paso-siguiente">Continuar<Icon name="chevron-right" size="sm" /></button>
+      {esBorrador && <button type="button" class="btn btn-primary btn-lg" id="btn-registrar-final" hidden><Icon name="check" size="sm" />Registrar venta</button>}
+    </div>
   </div>
 
   <aside class="venta-aside">
     <div class="panel aside-card">
       <div class="panel-head"><h2>Resumen</h2>{venta && <span class="badge b-{venta.estado}">{venta.estado === 'borrador' ? 'Borrador' : 'Edición'}</span>}</div>
       <div class="panel-body stack" style="gap:14px">
-        <ol class="sec-index">
-          <li><a href="#sec-venta" data-idx="venta">Información de la venta</a></li>
-          <li><a href="#sec-alumno" data-idx="alumno">Datos del alumno</a></li>
-          <li><a href="#sec-academica" data-idx="academica">Información académica</a></li>
-          <li><a href="#sec-economica" data-idx="economica">Económica y pagos</a></li>
-        </ol>
         <div class="importes">
           <div class="row between"><span class="muted">Pago inicial</span><b class="tnum" id="r-inicial">S/ 0.00</b></div>
           <div class="row between" data-cuotas><span class="muted" id="r-cuotas-label">Cuotas</span><b class="tnum" id="r-cuotas">S/ 0.00</b></div>
           <div class="row between total"><span>Total del programa</span><b class="tnum" id="r-total">S/ 0.00</b></div>
         </div>
-        <p class="small muted"><span class="req">*</span> Campos obligatorios para registrar. Un borrador solo requiere DNI, apellidos y nombres.</p>
+        <p class="small muted">Puedes guardar un borrador en cualquier paso: solo requiere DNI, apellidos y nombres.</p>
         <div class="stack" style="gap:8px">
-          <button type="button" class="btn btn-primary" id="btn-registrar" style="height:40px"><Icon name="check" />{esBorrador ? 'Registrar venta' : 'Guardar cambios'}</button>
+          {!esBorrador && <button type="button" class="btn btn-primary" id="btn-registrar" style="height:40px"><Icon name="check" />Guardar cambios</button>}
           {esBorrador && <button type="button" class="btn" id="btn-borrador"><Icon name="save" />Guardar como borrador</button>}
           <a class="btn btn-ghost" href={venta ? `/ventas/${venta.id}` : '/ventas'}>Cancelar</a>
         </div>
@@ -291,6 +297,33 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
 <style>
   .venta-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
   .venta-sections { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .venta-layout .fsec:not(.activa) { display: none; }
+  .fsec.activa { animation: paso-in .35s var(--ease); }
+  @keyframes paso-in { from { opacity: 0; transform: translateX(14px); } }
+  .stepper { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+  .stepper li { position: relative; }
+  .stepper li:not(:last-child)::after { content: ''; position: absolute; top: 15px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; border-radius: 1px; background: var(--line-strong); transition: background .3s; }
+  .stepper li.hecho:not(:last-child)::after { background: var(--brand-cyan); }
+  .stepper button { width: 100%; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font: inherit; color: var(--ink-400); }
+  .stepper button:disabled { cursor: default; }
+  .stepper .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 13px; font-weight: 650; transition: all .25s var(--ease); }
+  .stepper .dot i { font-style: normal; }
+  .stepper .lbl { font-size: 13px; font-weight: 500; }
+  .stepper li.hecho .dot { background: var(--brand-cyan); box-shadow: none; color: #fff; }
+  .stepper li.hecho .dot i { display: none; }
+  .stepper li.hecho .dot::before { content: ''; width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .stepper li.error .dot { background: var(--err-500); box-shadow: none; color: #fff; }
+  .stepper li.actual .dot { background: var(--brand-ink); color: #fff; box-shadow: 0 0 0 5px rgba(0, 166, 210, .18); }
+  .stepper li.actual .dot i { display: inline; }
+  .stepper li.actual .dot::before { display: none; }
+  .stepper li.actual .lbl { color: var(--ink-900); font-weight: 650; }
+  .stepper li.hecho .lbl { color: var(--ink-700); }
+  .stepper button:not(:disabled):hover .lbl { color: var(--ink-900); }
+  .step-nav { display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
+  .step-count { flex: 1; text-align: center; font-size: 13px; color: var(--ink-400); }
+  .btn-lg { height: 44px; padding: 0 22px; font-size: 15px; }
+  #resumen-final .dl { background: var(--canvas); border-radius: 14px; padding: 18px 20px; }
+  #resumen-final h3 { font-size: 15px; margin-bottom: 10px; }
   .venta-aside { position: sticky; top: 20px; }
   .fsec { scroll-margin-top: 16px; }
   .sec-n { width: 24px; height: 24px; border-radius: 6px; background: var(--navy-50); color: var(--navy-800); border: 1px solid var(--navy-100); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
@@ -323,16 +356,17 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .importes .total { border-top: 1px solid var(--line-strong); padding-top: 8px; font-weight: 650; font-size: 14px; }
   .importes .total b { color: var(--navy-800); font-size: 16px; }
   [data-cuotas][hidden], [data-rec][hidden] { display: none !important; }
-  .rec-box { background: var(--gold-100); border-radius: 14px; padding: 16px 18px 18px; }
+  .rec-box { background: rgba(0, 166, 210, .08); border-radius: 14px; padding: 16px 18px 18px; }
   .rec-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
-  .rec-head .icon { color: #8a6516; margin-top: 2px; }
+  .rec-head .icon { color: var(--brand-cyan-ink); margin-top: 2px; }
   .rec-head b { display: block; font-size: 14px; font-weight: 600; }
-  .rec-head span { display: block; font-size: 12.5px; color: #7a6a48; }
+  .rec-head span { display: block; font-size: 12.5px; color: var(--ink-500); }
   @media (max-width: 1100px) {
     .venta-layout { grid-template-columns: 1fr; }
     .venta-aside { position: sticky; bottom: 0; top: auto; z-index: 20; }
     .aside-card { box-shadow: 0 -6px 20px -10px rgba(15,42,71,.3); }
-    .aside-card .panel-head, .sec-index, .aside-card p { display: none; }
+    .aside-card .panel-head, .aside-card p { display: none; }
+    .stepper .lbl { font-size: 11.5px; }
     .aside-card .panel-body { padding: 12px; display: grid !important; grid-template-columns: 1fr auto; align-items: center; }
     .aside-card .importes { padding: 0; background: none; }
     .aside-card .importes > div:not(.total) { display: none; }
@@ -513,6 +547,13 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const r = (modo === 'registrar' ? ventaSchema : borradorSchema).safeParse(d);
     const errs: Record<string, string> = {};
     if (!r.success) for (const i of r.error.issues) { const k = i.path.join('.'); errs[k] ??= i.message; }
+    // Reglas de la venta recuperada: se evalúan aparte para que cada paso las valide aunque otros pasos sigan incompletos
+    if (modo === 'registrar' && d.tipoVenta === 'recuperada') {
+      if (!d.motivoRecuperacion) errs.motivoRecuperacion ??= 'Indica por qué se recupera al alumno.';
+      if (!d.ventaOrigenId && !String(d.programaAnterior ?? '').trim()) errs.programaAnterior ??= 'Selecciona la venta anterior o escribe el diplomado que dejó.';
+      if (d.descuento === '' || d.descuento == null) errs.descuento ??= 'Indica el descuento otorgado.';
+    }
+    if (modo === 'registrar' && d.tipoVenta !== 'recuperada') { delete errs.motivoRecuperacion; delete errs.programaAnterior; delete errs.descuento; delete errs.ventaOrigenId; }
     if (modo === 'registrar' && generaCuotas()) {
       if (!d.montoMensualidad) errs.montoMensualidad ??= 'Ingresa el monto de la mensualidad.';
       if (!d.fechaPrimerPago) errs.fechaPrimerPago ??= 'Indica la fecha del primer pago mensual.';
@@ -530,15 +571,77 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('ok', !conError.has(s));
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('err', conError.has(s) && tocado);
     }
+    if (typeof pintarStepper === 'function' && form.querySelector('.stepper')) try { pintarStepper(); } catch {}
   }
 
   function validarEnVivo() {
     const errs = erroresCliente('registrar');
     estadoSecciones(errs);
-    if (tocado) pintarErrores(form, errs);
+    // Solo se marcan los campos del paso visible; los demás se revisan al llegar a ellos
+    const actual = (form.querySelector('.fsec.activa') as HTMLElement | null)?.dataset.sec;
+    if (tocado) pintarErrores(form, Object.fromEntries(Object.entries(errs).filter(([k]) => !actual || seccionDe(k) === actual)));
   }
   form.addEventListener('input', () => { if (tocado) validarEnVivo(); else estadoSecciones(erroresCliente('registrar')); });
   form.addEventListener('change', () => (tocado ? validarEnVivo() : estadoSecciones(erroresCliente('registrar'))));
+
+
+  // ------------------------------------------------ pasos
+  const PASOS = ['venta', 'alumno', 'academica', 'economica', 'control'];
+  const NOMBRES = ['Información de la venta', 'Datos del alumno', 'Programa y cursos', 'Pagos', 'Revisión'];
+  const editando = form.dataset.borrador !== 'true' || !!inicial;
+  let paso = 0;
+  let alcanzado = editando ? PASOS.length - 1 : 0;
+  const btnAtras = document.getElementById('paso-atras') as HTMLButtonElement;
+  const btnSig = document.getElementById('paso-siguiente') as HTMLButtonElement;
+  const btnFinal = document.getElementById('btn-registrar-final') as HTMLButtonElement | null;
+  const erroresDe = (p: string) => Object.fromEntries(Object.entries(erroresCliente('registrar')).filter(([k]) => seccionDe(k) === p));
+
+  function pintarStepper() {
+    const errs = erroresCliente('registrar');
+    form.querySelectorAll<HTMLLIElement>('.stepper li').forEach((li, i) => {
+      const p = PASOS[i];
+      const n = Object.keys(errs).filter((k) => seccionDe(k) === p).length;
+      li.classList.toggle('actual', i === paso);
+      li.classList.toggle('hecho', i !== paso && i <= alcanzado && n === 0 && p !== 'control');
+      li.classList.toggle('error', i !== paso && i < alcanzado && n > 0 && tocado);
+      (li.querySelector('button') as HTMLButtonElement).disabled = i > alcanzado;
+    });
+  }
+  function irA(i: number, sinValidar = false) {
+    paso = Math.max(0, Math.min(PASOS.length - 1, i));
+    alcanzado = Math.max(alcanzado, paso);
+    form.querySelectorAll<HTMLElement>('.fsec').forEach((sec) => sec.classList.toggle('activa', sec.dataset.sec === PASOS[paso]));
+    btnAtras.style.visibility = paso === 0 ? 'hidden' : 'visible';
+    const ultimo = paso === PASOS.length - 1;
+    btnSig.hidden = ultimo;
+    if (btnFinal) btnFinal.hidden = !ultimo;
+    document.getElementById('paso-texto')!.textContent = `Paso ${paso + 1} de ${PASOS.length} · ${NOMBRES[paso]}`;
+    if (PASOS[paso] === 'control') document.getElementById('resumen-final')!.innerHTML = resumenHtml(leer()).replace('<p class="muted" style="margin-bottom:12px">Revisa los datos principales antes de guardar.</p>', '<h3>Resumen de la venta</h3>');
+    pintarStepper();
+    if (!sinValidar) pintarErrores(form, null);
+    form.closest('main')?.scrollTo?.({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const primero = form.querySelector<HTMLElement>(`.fsec.activa :is(input:not([type=hidden]):not([type=radio]), select, textarea)`);
+    if (!sinValidar && !editando) setTimeout(() => primero?.focus({ preventScroll: true }), 250);
+  }
+  btnSig.addEventListener('click', () => {
+    const errs = erroresDe(PASOS[paso]);
+    if (Object.keys(errs).length) {
+      tocado = true;
+      const primero = pintarErrores(form, errs);
+      toast(`Completa ${Object.keys(errs).length === 1 ? 'el dato marcado' : `los ${Object.keys(errs).length} datos marcados`} para continuar.`, 'error');
+      primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (primero as HTMLElement)?.focus?.({ preventScroll: true });
+      return;
+    }
+    irA(paso + 1);
+  });
+  btnAtras.addEventListener('click', () => irA(paso - 1));
+  form.querySelectorAll<HTMLButtonElement>('.stepper button').forEach((b, i) => b.addEventListener('click', () => irA(i)));
+  // Enter avanza de paso en lugar de enviar
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && PASOS[paso] !== 'control') { e.preventDefault(); btnSig.click(); }
+  });
 
   // ------------------------------------------------ guardar
   let cambios = false;
@@ -549,7 +652,11 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   function resumenHtml(d: any) {
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const cursos = [...form.querySelectorAll<HTMLInputElement>('[name=cursoIds]:checked')].map((c) => (c.closest('.curso') as HTMLElement).querySelector('b')!.textContent).join(' · ');
+    const rec = d.tipoVenta === 'recuperada';
+    const motivos: Record<string, string> = { no_culmino: 'No culminó', no_pago: 'No pagó sus cuotas', ambos: 'No culminó ni pagó' };
     const filas: [string, string][] = [
+      ['Tipo de venta', rec ? 'Venta recuperada' : 'Venta normal'],
+      ...(rec ? [['Recupera', `${d.ventaOrigenId ? texto('ventaOrigenId').split(' · ').slice(0, 2).join(' · ') : d.programaAnterior} · ${motivos[d.motivoRecuperacion] ?? ''}`], ['Descuento otorgado', `S/ ${Number(d.descuento || 0).toFixed(2)}`]] as [string, string][] : []),
       ['Alumno', `${d.alumno.apellidos?.toUpperCase()}, ${d.alumno.nombres?.toUpperCase()} · DNI ${d.alumno.dni}`],
       ['Programa', texto('programaId')], ['Cursos', cursos || '—'], ['Modalidad', `${texto('modalidadId')} · ${texto('duracionId')}`],
       ['Promotor', selPromotor ? texto('promotorId') : document.querySelector('[name=promotorId] + .readonly-box')?.textContent ?? ''],
@@ -563,6 +670,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     tocado = true;
     const errs = erroresCliente(modo);
     if (Object.keys(errs).length) {
+      const pasoErr = PASOS.findIndex((p) => Object.keys(errs).some((k) => seccionDe(k) === p));
+      if (pasoErr >= 0 && pasoErr !== paso) irA(pasoErr, true);
       const primero = pintarErrores(form, errs);
       estadoSecciones(erroresCliente('registrar'));
       toast(modo === 'borrador' ? 'Para guardar un borrador completa DNI, apellidos y nombres del alumno.' : `Faltan ${Object.keys(errs).length} dato(s) obligatorios o hay datos con formato inválido.`, 'error');
@@ -571,7 +680,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       return;
     }
     const d = leer();
-    if (modo === 'registrar') {
+    if (modo === 'registrar' && PASOS[paso] !== 'control') {
       const ok = await confirmar({ titulo: form.dataset.borrador === 'true' ? 'Confirmar registro de venta' : 'Guardar cambios de la venta', html: resumenHtml(d), confirmar: form.dataset.borrador === 'true' ? 'Registrar venta' : 'Guardar cambios' });
       if (ok === null) return;
     }
@@ -579,6 +688,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const r = await api(ventaId ? `/api/ventas/${ventaId}` : '/api/ventas', { method: ventaId ? 'PUT' : 'POST', body: { modo, datos: d } });
     ocupado(btn, false);
     if (!r.ok) {
+      const pasoErr = PASOS.findIndex((p) => Object.keys(r.data.detalles ?? {}).some((k) => seccionDe(k) === p));
+      if (pasoErr >= 0) irA(pasoErr, true);
       const primero = pintarErrores(form, r.data.detalles);
       toast(r.data.error ?? 'No se pudo guardar la venta.', 'error');
       primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -588,7 +699,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     toastDiferido(modo === 'borrador' ? `Borrador N.º ${r.data.numero} guardado.` : `Venta N.º ${r.data.numero} ${ventaId ? 'actualizada' : 'registrada'} correctamente.`);
     location.href = `/ventas/${r.data.id}`;
   }
-  document.getElementById('btn-registrar')!.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
+  document.getElementById('btn-registrar')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
+  document.getElementById('btn-registrar-final')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
   document.getElementById('btn-borrador')?.addEventListener('click', (e) => guardar('borrador', e.currentTarget as HTMLButtonElement));
 
   // Reloj de registro (solo nuevas)
@@ -608,5 +720,6 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   filtrarCursos();
   if (inicial?.cursoIds) escribir({ cursoIds: inicial.cursoIds });
   actualizarCuotasVisibles();
+  irA(0, true);
   estadoSecciones(erroresCliente('registrar'));
 </script>

@@ -6,8 +6,8 @@ const restablecida = Astro.url.searchParams.has('restablecida');
 const next = Astro.url.searchParams.get('next') ?? '/';
 ---
 <AuthLayout titulo="Iniciar sesión">
-  <h1>Iniciar sesión</h1>
-  <p>Ingresa con tu usuario institucional.</p>
+  <h1>Bienvenido</h1>
+  <p>Ingresa con tu usuario del instituto.</p>
   {salida && <div class="alert alert-info" style="margin-bottom:16px"><Icon name="info" />Cerraste sesión correctamente.</div>}
   {restablecida && <div class="alert alert-ok" style="margin-bottom:16px"><Icon name="circle-check" />Contraseña actualizada. Ya puedes ingresar.</div>}
   <div class="alert alert-error" id="login-error" style="margin-bottom:16px" hidden><Icon name="circle-alert" /><span></span></div>
@@ -28,7 +28,7 @@ const next = Astro.url.searchParams.get('next') ?? '/';
       <span class="error-msg">Ingresa tu contraseña.</span>
     </div>
     <label class="check"><input type="checkbox" name="recordar" /> Mantener la sesión iniciada en este equipo</label>
-    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:4px">Iniciar sesión</button>
+    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:6px">Iniciar sesión</button>
   </form>
 </AuthLayout>
 <script>

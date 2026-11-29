@@ -32,15 +32,16 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/marca/icono-32.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/marca/icono-180.png" />
   <title>{titulo} · Sinergia Gestión Comercial</title>
 </head>
 <body>
   <div class="app" id="app">
     <aside class="sidebar" aria-label="Navegación principal">
       <a href="/" class="brand" style="text-decoration:none">
-        <span class="brand-mark">S</span>
-        <span><b>Sinergia</b><small>Gestión comercial</small></span>
+        <img src="/marca/buho.webp" alt="" width="46" height="29" />
+        <span><b>SINERGIA</b><small>Especialización profesional</small></span>
       </a>
       <div class="nav-cta nav">
         <a href="/ventas/nueva" aria-current={path === '/ventas/nueva' ? 'page' : undefined}><Icon name="file-plus-2" /> Registrar venta</a>
@@ -66,7 +67,7 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
     <div class="main">
       <header class="topbar">
         <button type="button" id="nav-toggle" aria-label="Abrir menú" aria-expanded="false"><Icon name="menu" /></button>
-        <b>Sinergia</b>
+        <img src="/marca/buho.webp" alt="" width="34" height="22" /><b style="font-family:var(--font-brand);font-weight:800;color:var(--brand-ink);letter-spacing:.02em">SINERGIA</b>
       </header>
       <main class="content" id="contenido">
         <slot />
