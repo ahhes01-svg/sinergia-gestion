@@ -11,10 +11,12 @@
     "db:seed": "node --experimental-strip-types scripts/seed.ts",
     "db:backup": "bash scripts/backup.sh",
     "test": "bash scripts/test.sh",
-    "check": "astro check"
+    "check": "astro check",
+    "vercel-build": "npm run db:migrate && npm run db:seed && astro build"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.14",
+    "@astrojs/vercel": "^11.0.22",
     "@fontsource-variable/public-sans": "^5.3.0",
     "astro": "^7.4.13",
     "chart.js": "^4.6.2",
@@ -30,5 +32,8 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

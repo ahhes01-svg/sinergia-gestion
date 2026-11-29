@@ -9,10 +9,11 @@ const globalForDb = globalThis as unknown as { __sinergiaSql?: postgres.Sql };
 export const sql: postgres.Sql =
   globalForDb.__sinergiaSql ??
   postgres(url, {
-    max: Number(process.env.DB_POOL_MAX ?? 10),
+    max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)),
     idle_timeout: 20,
     onnotice: () => {},
-    ssl: url.includes('sslmode=require') ? 'require' : undefined,
+    ssl: /sslmode=(require|verify)/.test(url) ? 'require' : undefined,
+    prepare: !/pooler|pgbouncer/.test(url), // los poolers en modo transacción no admiten sentencias preparadas
     transform: { undefined: null },
     types: {
       // numeric -> number (montos con 2 decimales, seguros en double)
