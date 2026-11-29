@@ -42,15 +42,14 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <section class="panel fsec" id="sec-venta" data-sec="venta">
       <header class="panel-head"><div class="row"><span class="sec-n">A</span><h2>Información de la venta</h2></div><span class="sec-state" aria-live="polite"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-3">
-          <span class="label">N.º de venta</span>
-          <div class="input readonly-box tnum">{venta ? `N.º ${venta.numero}` : siguienteNumero ? `N.º ${siguienteNumero} (al guardar)` : 'Se asigna al guardar'}</div>
+        <div class="c-12 meta-venta">
+          <span><small>N.º de venta</small><b class="tnum">{venta ? `N.º ${venta.numero}` : siguienteNumero ? `N.º ${siguienteNumero}` : 'Al guardar'}</b></span>
+          <span><small>Fecha y hora</small><b class="tnum" id="reloj">{venta ? fechaHora(venta.fecha_registro) : fechaHora(new Date())}</b></span>
+          <span><small>Registrado por</small><b>{venta?.registrado_por_nombre ?? u.nombre}</b></span>
+          {esVendedor && <span><small>Promotor</small><b>{promotorPropio ? `${promotorPropio.nombres} ${promotorPropio.apellidos}` : 'Sin promotor vinculado'}</b></span>}
+          <span><small>DNI promotor</small><b class="tnum" id="promotor-dni">{promotorPropio?.dni ?? '—'}</b></span>
         </div>
-        <div class="field c-4">
-          <span class="label">Fecha y hora de registro</span>
-          <div class="input readonly-box tnum" id="reloj">{venta ? fechaHora(venta.fecha_registro) : fechaHora(new Date())}</div>
-        </div>
-        <div class="field c-5" data-campo="tipoVenta">
+        <div class="field c-4" data-campo="tipoVenta">
           <span class="label">Tipo de venta <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Tipo de venta">
             <label><input type="radio" name="tipoVenta" value="normal" checked={tipoInicial !== 'recuperada'} /><span>Venta normal</span></label>
@@ -58,7 +57,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           </div>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-4" data-campo="tipoComprobante">
+        <div class="field c-3" data-campo="tipoComprobante">
           <span class="label">Tipo de comprobante <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Tipo de comprobante">
             <label><input type="radio" name="tipoComprobante" value="boleta" /><span>Boleta</span></label>
@@ -66,26 +65,19 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           </div>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-5" data-campo="promotorId">
-          <label for="promotorId">Promotor real <span class="req">*</span></label>
-          {esVendedor ? (
-            <>
-              <input type="hidden" name="promotorId" value={u.promotorId ?? ''} />
-              <div class="input readonly-box">{promotorPropio ? `${promotorPropio.nombres} ${promotorPropio.apellidos}` : 'Sin promotor vinculado'}</div>
-            </>
-          ) : (
+        {esVendedor ? (
+          <input type="hidden" name="promotorId" value={u.promotorId ?? ''} />
+        ) : (
+          <div class="field c-5" data-campo="promotorId">
+            <label for="promotorId">Promotor real <span class="req">*</span></label>
             <select class="input" id="promotorId" name="promotorId">
               <option value="">Selecciona…</option>
               {promotores.map((p) => <option value={p.id}>{p.apellidos}, {p.nombres} · {p.codigo}</option>)}
             </select>
-          )}
-          <span class="error-msg"></span>
-        </div>
-        <div class="field c-3">
-          <span class="label">DNI del promotor</span>
-          <div class="input readonly-box tnum" id="promotor-dni">{promotorPropio?.dni ?? '—'}</div>
-        </div>
-        <div class="field c-4" data-campo="cicloId">
+            <span class="error-msg"></span>
+          </div>
+        )}
+        <div class="field c-5" data-campo="cicloId">
           <label for="cicloId">Código de ciclo <span class="req">*</span></label>
           <select class="input" id="cicloId" name="cicloId"><option value="">Selecciona…</option>{opt(c.ciclos, (x) => `${x.codigo} · ${x.nombre}`).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
@@ -95,10 +87,6 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <select class="input" id="origenReferidoId" name="origenReferidoId"><option value="">Selecciona…</option>{opt(c.origenes_referido).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-4">
-          <span class="label">Registrado por</span>
-          <div class="input readonly-box">{venta?.registrado_por_nombre ?? u.nombre}</div>
-        </div>
       </div>
     </section>
 
@@ -106,58 +94,59 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <section class="panel fsec" id="sec-alumno" data-sec="alumno">
       <header class="panel-head"><div class="row"><span class="sec-n">B</span><h2>Datos personales del alumno</h2></div><span class="sec-state"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-4" data-campo="alumno.dni">
+        <div class="field c-2" data-campo="alumno.dni">
           <label for="alumno.dni">DNI del alumno <span class="req">*</span></label>
           <div class="search-input">
             <Icon name="search" />
             <input class="input tnum" id="alumno.dni" name="alumno.dni" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="8 dígitos" />
           </div>
-          <span class="hint" id="dni-hint">Al ingresar el DNI se buscará si el alumno ya está registrado.</span>
+          <span class="hint" id="dni-hint"></span>
           <span class="error-msg"></span>
         </div>
         <input type="hidden" name="alumno.id" />
         <div class="field c-4" data-campo="alumno.apellidos"><label for="alumno.apellidos">Apellidos <span class="req">*</span></label><input class="input upper" id="alumno.apellidos" name="alumno.apellidos" autocomplete="off" /><span class="error-msg"></span></div>
         <div class="field c-4" data-campo="alumno.nombres"><label for="alumno.nombres">Nombres <span class="req">*</span></label><input class="input upper" id="alumno.nombres" name="alumno.nombres" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="alumno.edad"><label for="alumno.edad">Edad</label><div class="input-group"><input class="input tnum" id="alumno.edad" name="alumno.edad" inputmode="numeric" maxlength="3" /><span class="addon">años</span></div><span class="error-msg"></span></div>
         <div class="c-12" id="alumno-existente" hidden>
           <div class="alert alert-info"><Icon name="user-round-check" /><div><b class="ae-nombre"></b><div class="small ae-detalle"></div></div></div>
         </div>
         <div class="c-12 rec-box" data-rec hidden>
-          <div class="rec-head"><Icon name="history" size="sm" /><div><b>Datos de recuperación</b><span>El alumno no culminó o no pagó un diplomado y vuelve con descuento.</span></div></div>
+          <div class="rec-head"><Icon name="history" size="sm" /><b>Datos de recuperación</b><span>· diplomado que quedó pendiente</span></div>
           <div class="form-grid">
-            <div class="field c-6" data-campo="ventaOrigenId">
+            <div class="field c-4" data-campo="ventaOrigenId">
               <label for="ventaOrigenId">Venta anterior del alumno</label>
               <select class="input" id="ventaOrigenId" name="ventaOrigenId"><option value="">Ingresa el DNI para ver sus ventas</option></select>
-              <span class="hint" id="origen-hint">Elige la inscripción que quedó pendiente.</span>
+              <span class="hint" id="origen-hint"></span>
               <span class="error-msg"></span>
             </div>
-            <div class="field c-6" data-campo="programaAnterior">
+            <div class="field c-4" data-campo="programaAnterior">
               <label for="programaAnterior">Diplomado anterior</label>
-              <input class="input" id="programaAnterior" name="programaAnterior" placeholder="Si la venta no está en el sistema, escríbelo aquí" />
+              <input class="input" id="programaAnterior" name="programaAnterior" placeholder="Si no está en el sistema" />
               <span class="error-msg"></span>
             </div>
-            <div class="field c-12" data-campo="motivoRecuperacion">
+            <div class="field c-4" data-campo="motivoRecuperacion">
               <span class="label">Motivo <span class="req">*</span></span>
               <div class="segmented" role="radiogroup" aria-label="Motivo de recuperación">
                 <label><input type="radio" name="motivoRecuperacion" value="no_culmino" /><span>No culminó</span></label>
-                <label><input type="radio" name="motivoRecuperacion" value="no_pago" /><span>No pagó sus cuotas</span></label>
+                <label><input type="radio" name="motivoRecuperacion" value="no_pago" /><span>No pagó</span></label>
                 <label><input type="radio" name="motivoRecuperacion" value="ambos" /><span>Ambos</span></label>
               </div>
               <span class="error-msg"></span>
             </div>
           </div>
         </div>
-        <div class="field c-6" data-campo="alumno.correo"><label for="alumno.correo">Correo electrónico</label><input class="input" type="email" id="alumno.correo" name="alumno.correo" autocomplete="off" placeholder="nombre@correo.com" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.celular"><label for="alumno.celular">Número de celular <span class="req">*</span></label><input class="input tnum" id="alumno.celular" name="alumno.celular" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.edad"><label for="alumno.edad">Edad</label><div class="input-group"><input class="input tnum" id="alumno.edad" name="alumno.edad" inputmode="numeric" maxlength="3" /><span class="addon">años</span></div><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.telefonoReferencia"><label for="alumno.telefonoReferencia">Número de referencia</label><input class="input tnum" id="alumno.telefonoReferencia" name="alumno.telefonoReferencia" inputmode="numeric" maxlength="9" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.parentescoReferencia">
-          <label for="alumno.parentescoReferencia">Parentesco o relación</label>
+        <div class="field c-2" data-campo="alumno.celular"><label for="alumno.celular">Celular <span class="req">*</span></label><input class="input tnum" id="alumno.celular" name="alumno.celular" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.correo"><label for="alumno.correo">Correo electrónico</label><input class="input" type="email" id="alumno.correo" name="alumno.correo" autocomplete="off" placeholder="nombre@correo.com" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="alumno.telefonoReferencia"><label for="alumno.telefonoReferencia">Tel. referencia</label><input class="input tnum" id="alumno.telefonoReferencia" name="alumno.telefonoReferencia" inputmode="numeric" maxlength="9" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.parentescoReferencia">
+          <label for="alumno.parentescoReferencia">Parentesco</label>
           <input class="input" id="alumno.parentescoReferencia" name="alumno.parentescoReferencia" list="parentescos" placeholder="Ej. Hermana, Madre, Esposo" />
           <datalist id="parentescos">{['Madre', 'Padre', 'Hermano', 'Hermana', 'Esposo', 'Esposa', 'Hijo', 'Hija', 'Tío', 'Tía', 'Amigo', 'Amiga', 'Compañero de trabajo'].map((p) => <option value={p} />)}</datalist>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="alumno.ciudad"><label for="alumno.ciudad">Ciudad <span class="req">*</span></label><input class="input" id="alumno.ciudad" name="alumno.ciudad" placeholder="Ej. Celendín - Cajamarca" /><span class="error-msg"></span></div>
-        <div class="field c-5" data-campo="alumno.sector">
+        <div class="field c-4" data-campo="alumno.ciudad"><label for="alumno.ciudad">Ciudad <span class="req">*</span></label><input class="input" id="alumno.ciudad" name="alumno.ciudad" placeholder="Ej. Celendín - Cajamarca" /><span class="error-msg"></span></div>
+        <div class="field c-8" data-campo="alumno.direccion"><label for="alumno.direccion">Dirección</label><input class="input" id="alumno.direccion" name="alumno.direccion" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.sector">
           <span class="label">Sector <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Sector">
             <label><input type="radio" name="alumno.sector" value="publico" /><span>Público</span></label>
@@ -166,13 +155,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           </div>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-4" data-campo="alumno.profesion"><label for="alumno.profesion">Profesión</label><input class="input" id="alumno.profesion" name="alumno.profesion" /><span class="error-msg"></span></div>
+        <div class="field c-5" data-campo="alumno.profesion"><label for="alumno.profesion">Profesión</label><input class="input" id="alumno.profesion" name="alumno.profesion" /><span class="error-msg"></span></div>
         <div class="field c-3" data-campo="alumno.gradoAcademico">
           <label for="alumno.gradoAcademico">Grado académico</label>
           <select class="input" id="alumno.gradoAcademico" name="alumno.gradoAcademico"><option value="">Selecciona…</option>{GRADOS_ACADEMICOS.map((g) => <option value={g}>{g}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-12" data-campo="alumno.direccion"><label for="alumno.direccion">Dirección</label><input class="input" id="alumno.direccion" name="alumno.direccion" /><span class="error-msg"></span></div>
       </div>
     </section>
 
@@ -204,19 +192,18 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="modalidadId">
-          <label for="modalidadId">Modalidad de estudio <span class="req">*</span></label>
+          <label for="modalidadId">Modalidad <span class="req">*</span></label>
           <select class="input" id="modalidadId" name="modalidadId"><option value="">Selecciona…</option>{opt(c.modalidades).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="duracionId">
-          <label for="duracionId">Duración del programa <span class="req">*</span></label>
+          <label for="duracionId">Duración <span class="req">*</span></label>
           <select class="input" id="duracionId" name="duracionId"><option value="">Selecciona…</option>{opt(c.duraciones).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="fechaInicio">
-          <label for="fechaInicio">Fecha de inicio</label>
+          <label for="fechaInicio" title="Se propone la fecha de inicio del ciclo">Fecha de inicio</label>
           <input class="input" type="date" id="fechaInicio" name="fechaInicio" />
-          <span class="hint">Se propone la fecha de inicio del ciclo.</span>
           <span class="error-msg"></span>
         </div>
       </div>
@@ -226,29 +213,29 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <section class="panel fsec" id="sec-economica" data-sec="economica">
       <header class="panel-head"><div class="row"><span class="sec-n">D</span><h2>Información económica y pagos</h2></div><span class="sec-state"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-6" data-campo="promocionId">
+        <div class="field c-5" data-campo="promocionId">
           <label for="promocionId">Tipo de promoción <span class="req">*</span></label>
           <select class="input" id="promocionId" name="promocionId"><option value="">Selecciona…</option>{opt(c.promociones).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="descuento" data-rec hidden><label for="descuento">Descuento otorgado <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="descuento" name="descuento" inputmode="decimal" placeholder="0.00" /></div><span class="hint">Por recuperación. Los montos de abajo ya deben incluirlo.</span><span class="error-msg"></span></div>
-        <div class="field c-6" data-campo="seInscribeCon"><label for="seInscribeCon">Se inscribe con</label><input class="input" id="seInscribeCon" name="seInscribeCon" placeholder="Ej. compañera de trabajo, convenio…" /><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="descuento" data-rec hidden><label for="descuento" title="Por recuperación. Los montos ya deben incluirlo.">Descuento <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="descuento" name="descuento" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="seInscribeCon"><label for="seInscribeCon">Se inscribe con</label><input class="input" id="seInscribeCon" name="seInscribeCon" placeholder="Ej. compañera de trabajo, convenio…" /><span class="error-msg"></span></div>
 
         <div class="c-12 subhead"><Icon name="receipt" size="sm" /> Pago inicial</div>
-        <div class="field c-3" data-campo="pagoInicial.conceptoId">
-          <label for="pagoInicial.conceptoId">Concepto de inversión <span class="req">*</span></label>
+        <div class="field c-4" data-campo="pagoInicial.conceptoId">
+          <label for="pagoInicial.conceptoId">Concepto <span class="req">*</span></label>
           <select class="input" id="pagoInicial.conceptoId" name="pagoInicial.conceptoId"><option value="">Selecciona…</option>{opt(c.conceptos_inversion).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-3" data-campo="pagoInicial.monto"><label for="pagoInicial.monto">Monto <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="pagoInicial.monto" name="pagoInicial.monto" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="pagoInicial.codigoOperacion"><label for="pagoInicial.codigoOperacion">Código de operación</label><input class="input tnum" id="pagoInicial.codigoOperacion" name="pagoInicial.codigoOperacion" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="pagoInicial.monto"><label for="pagoInicial.monto">Monto <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="pagoInicial.monto" name="pagoInicial.monto" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="pagoInicial.codigoOperacion"><label for="pagoInicial.codigoOperacion">N.º de operación</label><input class="input tnum" id="pagoInicial.codigoOperacion" name="pagoInicial.codigoOperacion" autocomplete="off" /><span class="error-msg"></span></div>
         <div class="field c-3" data-campo="pagoInicial.fechaDeposito"><label for="pagoInicial.fechaDeposito">Fecha de depósito</label><input class="input" type="date" id="pagoInicial.fechaDeposito" name="pagoInicial.fechaDeposito" /><span class="error-msg"></span></div>
 
-        <div class="c-12 subhead" data-cuotas><Icon name="calendar" size="sm" /> Mensualidades <span class="muted small" style="font-weight:400">· se genera el cronograma de cuotas automáticamente</span></div>
-        <div class="field c-4" data-campo="montoMensualidad" data-cuotas><label for="montoMensualidad">Monto de mensualidad <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="montoMensualidad" name="montoMensualidad" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
-        <div class="field c-4" data-campo="fechaPrimerPago" data-cuotas><label for="fechaPrimerPago">Fecha de pago mensual <span class="req">*</span></label><input class="input" type="date" id="fechaPrimerPago" name="fechaPrimerPago" /><span class="hint" id="dia-pago">Primera cuota; las siguientes vencen el mismo día de cada mes.</span><span class="error-msg"></span></div>
-        <div class="field c-4" data-campo="numeroCuotas" data-cuotas><label for="numeroCuotas">N.º de cuotas</label><input class="input tnum" id="numeroCuotas" name="numeroCuotas" inputmode="numeric" maxlength="2" /><span class="hint">Por defecto, los meses de duración.</span><span class="error-msg"></span></div>
-        <div class="field c-12" data-campo="observacionesEconomicas"><label for="observacionesEconomicas">Observaciones del pago</label><textarea class="input" id="observacionesEconomicas" name="observacionesEconomicas" rows="2"></textarea><span class="error-msg"></span></div>
+        <div class="c-12 subhead" data-cuotas><Icon name="calendar" size="sm" /> Mensualidades <span class="muted small" style="font-weight:400">· el cronograma se genera solo</span></div>
+        <div class="field c-3" data-campo="montoMensualidad" data-cuotas><label for="montoMensualidad">Mensualidad <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="montoMensualidad" name="montoMensualidad" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="fechaPrimerPago" data-cuotas><label for="fechaPrimerPago">Primera cuota <span class="req">*</span></label><input class="input" type="date" id="fechaPrimerPago" name="fechaPrimerPago" /><span class="hint" id="dia-pago"></span><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="numeroCuotas" data-cuotas><label for="numeroCuotas" title="Por defecto, los meses de duración">N.º cuotas</label><input class="input tnum" id="numeroCuotas" name="numeroCuotas" inputmode="numeric" maxlength="2" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="observacionesEconomicas"><label for="observacionesEconomicas">Obs. del pago</label><input class="input" id="observacionesEconomicas" name="observacionesEconomicas" /><span class="error-msg"></span></div>
       </div>
     </section>
 
@@ -257,7 +244,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       <header class="panel-head"><div class="row"><span class="sec-n">E</span><h2>Revisa y confirma</h2></div></header>
       <div class="panel-body form-grid">
         <div class="c-12" id="resumen-final"></div>
-        <div class="field c-12" data-campo="observaciones"><label for="observaciones">Observaciones generales</label><textarea class="input" id="observaciones" name="observaciones" rows="3"></textarea><span class="error-msg"></span></div>
+        <div class="field c-12" data-campo="observaciones"><label for="observaciones">Observaciones generales</label><textarea class="input" id="observaciones" name="observaciones" rows="2"></textarea><span class="error-msg"></span></div>
         <dl class="dl cols-4 c-12">
           <div><dt>Usuario que registra</dt><dd>{venta?.registrado_por_nombre ?? u.nombre}</dd></div>
           <div><dt>Estado</dt><dd>{venta ? venta.estado.replace('_', ' ') : 'Nuevo registro'}</dd></div>
@@ -330,15 +317,35 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .sec-state { font-size: 12px; color: var(--ink-500); }
   .sec-state.ok { color: var(--ok-700); }
   .sec-state.err { color: var(--err-700); }
+  /* Formulario compacto */
+  .venta-sections .panel-body.form-grid { gap: 12px; padding: 16px 20px 20px; }
+  .venta-sections .panel-head { padding: 14px 20px; }
+  .venta-sections .field { gap: 4px; }
+  .venta-sections .field > label, .venta-sections .field .label { font-size: 12px; font-weight: 550; color: var(--ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .venta-sections .input, .venta-sections select.input { height: 36px; font-size: 14px; padding: 0 10px; }
+  .venta-sections textarea.input { height: auto; padding: 8px 10px; }
+  .venta-sections .input-group .addon { height: 36px; font-size: 13px; padding: 0 9px; }
+  .venta-sections .segmented { align-self: stretch; display: flex; }
+  .venta-sections .segmented label { flex: 1; }
+  .venta-sections .segmented span { height: 32px; padding: 0 10px; font-size: 13px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .venta-sections .hint:empty { display: none; }
+  .venta-sections .search-input .input { padding-left: 32px; }
+  .meta-venta { display: flex; flex-wrap: wrap; gap: 6px 0; background: var(--canvas); border-radius: 10px; padding: 8px 4px; }
+  .meta-venta span { display: flex; flex-direction: column; padding: 0 14px; border-left: 1px solid var(--line); min-width: 0; }
+  .meta-venta span:first-child { border-left: 0; }
+  .meta-venta small { font-size: 11px; color: var(--ink-400); }
+  .meta-venta b { font-size: 13px; font-weight: 600; color: var(--ink-900); white-space: nowrap; }
+  .form-grid [data-rec][hidden] + [data-campo=seInscribeCon] { grid-column: span 7; }
+  .venta-sections .alert { padding: 9px 12px; font-size: 13px; }
   .readonly-box { display: flex; align-items: center; background: var(--canvas); color: var(--ink-700); border-color: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .upper { text-transform: uppercase; }
-  .subhead { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink-900); letter-spacing: -.01em; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 18px; }
+  .subhead { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink-900); letter-spacing: -.01em; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 12px; }
   .subhead .icon { color: var(--accent); }
-  .cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
   .curso { position: relative; display: block; cursor: pointer; }
   .curso input { position: absolute; opacity: 0; }
-  .curso span { display: flex; flex-direction: column; padding: 9px 12px 9px 36px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); transition: border-color .15s, background .15s; position: relative; }
-  .curso span::before { content: ''; position: absolute; left: 12px; top: 12px; width: 14px; height: 14px; border: 1.5px solid var(--ink-300); border-radius: 3px; background: #fff; transition: all .15s; }
+  .curso span { display: flex; flex-direction: column; padding: 6px 10px 6px 32px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); transition: border-color .15s, background .15s; position: relative; }
+  .curso span::before { content: ''; position: absolute; left: 10px; top: 9px; width: 14px; height: 14px; border: 1.5px solid var(--ink-300); border-radius: 3px; background: #fff; transition: all .15s; }
   .curso input:checked + span { border-color: var(--navy-600); background: var(--navy-50); }
   .curso input:checked + span::before { background: var(--navy-800) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat; border-color: var(--navy-800); }
   .curso input:focus-visible + span { box-shadow: var(--focus); }
@@ -356,11 +363,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .importes .total { border-top: 1px solid var(--line-strong); padding-top: 8px; font-weight: 650; font-size: 14px; }
   .importes .total b { color: var(--navy-800); font-size: 16px; }
   [data-cuotas][hidden], [data-rec][hidden] { display: none !important; }
-  .rec-box { background: rgba(0, 166, 210, .08); border-radius: 14px; padding: 16px 18px 18px; }
-  .rec-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
-  .rec-head .icon { color: var(--brand-cyan-ink); margin-top: 2px; }
-  .rec-head b { display: block; font-size: 14px; font-weight: 600; }
-  .rec-head span { display: block; font-size: 12.5px; color: var(--ink-500); }
+  .rec-box { background: rgba(0, 166, 210, .07); border-radius: 12px; padding: 10px 14px 14px; }
+  .rec-box .form-grid { gap: 12px; }
+  .rec-head { display: flex; gap: 7px; align-items: center; margin-bottom: 8px; }
+  .rec-head :global(.icon) { color: var(--brand-cyan-ink); }
+  .rec-head b { font-size: 13px; font-weight: 600; }
+  .rec-head span { font-size: 12.5px; color: var(--ink-400); }
   @media (max-width: 1100px) {
     .venta-layout { grid-template-columns: 1fr; }
     .venta-aside { position: sticky; bottom: 0; top: auto; z-index: 20; }
@@ -476,7 +484,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   $('montoMensualidad').addEventListener('input', () => { ($('pagoInicial.monto') as HTMLInputElement).placeholder = $('montoMensualidad').value || '0.00'; });
   $('fechaPrimerPago').addEventListener('change', () => {
     const v = $('fechaPrimerPago').value;
-    document.getElementById('dia-pago')!.textContent = v ? `Vence el día ${Number(v.slice(8))} de cada mes, desde ${new Date(v + 'T12:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Primera cuota; las siguientes vencen el mismo día de cada mes.';
+    document.getElementById('dia-pago')!.textContent = v ? `Vence el día ${Number(v.slice(8))} de cada mes, desde ${new Date(v + 'T12:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
   });
   const selPromotor = form.querySelector<HTMLSelectElement>('select[name=promotorId]');
   selPromotor?.addEventListener('change', () => {
@@ -497,7 +505,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const hint = document.getElementById('dni-hint')!;
     hint.textContent = 'Buscando…';
     const r = await api(`/api/alumnos/dni/${dni}`);
-    hint.textContent = 'Al ingresar el DNI se buscará si el alumno ya está registrado.';
+    hint.textContent = '';
     if (!r.ok || !r.data.alumno) { box.hidden = true; $('alumno.id').value = ''; pintarHistorial([]); return; }
     const a = r.data.alumno;
     pintarHistorial(a.historial ?? []);
@@ -519,7 +527,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       selOrigen.add(new Option(`N.º ${h.numero} · ${h.programa ?? 'Sin programa'} · ${ESTADO_TXT[h.estado] ?? h.estado}${vencidas}`, String(h.id)));
     }
     selOrigen.value = [...selOrigen.options].some((o) => o.value === String(valor ?? '')) ? String(valor ?? '') : '';
-    hint.textContent = lista.length ? 'Elige la inscripción que quedó pendiente.' : 'Escribe el diplomado anterior en el campo de al lado.';
+    hint.textContent = lista.length ? '' : 'Sin ventas previas: escribe el diplomado.';
   }
   function aplicarTipo() {
     const rec = form.querySelector<HTMLInputElement>('[name=tipoVenta]:checked')?.value === 'recuperada';
