@@ -37,7 +37,13 @@ export const pagoInicialSchema = z.object({
 
 /** Venta completa (para registrar). */
 export const ventaSchema = z.object({
+  tipoVenta: z.enum(['normal', 'recuperada'], { error: 'Indica si es una venta normal o recuperada.' }).default('normal'),
   tipoComprobante: z.enum(['boleta', 'factura'], { error: 'Selecciona el tipo de comprobante.' }),
+  ventaOrigenId: opcional(z.coerce.number().int().positive()),
+  programaAnterior: txt(200),
+  motivoRecuperacion: opcional(z.enum(['no_culmino', 'no_pago', 'ambos'], { error: 'Selecciona el motivo.' })),
+  descuento: opcional(monto),
+
   origenReferidoId: idCat('Selecciona el origen del referido.'),
   promotorId: idCat('Selecciona el promotor real.'),
   cicloId: idCat('Selecciona el ciclo.'),
@@ -56,11 +62,22 @@ export const ventaSchema = z.object({
   seInscribeCon: txt(200),
   observacionesEconomicas: txt(2000),
   observaciones: txt(4000),
+}).superRefine((v, ctx) => {
+  if (v.tipoVenta !== 'recuperada') return;
+  if (!v.motivoRecuperacion) ctx.addIssue({ code: 'custom', path: ['motivoRecuperacion'], message: 'Indica por qué se recupera al alumno.' });
+  if (!v.ventaOrigenId && !v.programaAnterior) ctx.addIssue({ code: 'custom', path: ['programaAnterior'], message: 'Selecciona la venta anterior o escribe el diplomado que dejó.' });
+  if (v.descuento == null) ctx.addIssue({ code: 'custom', path: ['descuento'], message: 'Indica el descuento otorgado.' });
 });
 
 /** Borrador: mismos tipos, pero todo opcional salvo lo mínimo para identificar al alumno. */
 export const borradorSchema = z.object({
+  tipoVenta: z.enum(['normal', 'recuperada']).default('normal'),
   tipoComprobante: opcional(z.enum(['boleta', 'factura'])),
+  ventaOrigenId: opcional(z.coerce.number().int().positive()),
+  programaAnterior: txt(200),
+  motivoRecuperacion: opcional(z.enum(['no_culmino', 'no_pago', 'ambos'], { error: 'Selecciona el motivo.' })),
+  descuento: opcional(monto),
+
   origenReferidoId: opcional(z.coerce.number().int().positive()),
   promotorId: opcional(z.coerce.number().int().positive()),
   cicloId: opcional(z.coerce.number().int().positive()),

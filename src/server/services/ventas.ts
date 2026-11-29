@@ -39,6 +39,11 @@ async function validarCatalogos(tx: Tx, v: BorradorInput, completo: boolean) {
     const [row] = await tx`SELECT id FROM ${tx(tabla)} WHERE id = ${id}`;
     if (!row) errores[campo] = 'Opción no válida.';
   }
+  if (v.tipoVenta === 'recuperada' && v.ventaOrigenId) {
+    const [o] = await tx`SELECT a.dni FROM ventas o JOIN alumnos a ON a.id = o.alumno_id WHERE o.id = ${v.ventaOrigenId}`;
+    if (!o) errores.ventaOrigenId = 'La venta anterior no existe.';
+    else if (o.dni !== v.alumno?.dni) errores.ventaOrigenId = 'La venta anterior debe pertenecer al mismo alumno.';
+  }
   if (v.pagoInicial?.conceptoId) {
     const [c] = await tx`SELECT id FROM conceptos_inversion WHERE id = ${v.pagoInicial.conceptoId}`;
     if (!c) errores['pagoInicial.conceptoId'] = 'Concepto no válido.';
@@ -72,6 +77,11 @@ async function mesesDuracion(tx: Tx, duracionId: number | null | undefined) {
 
 function filaVenta(v: BorradorInput, cuotas: number | null, total: number) {
   return {
+    tipo_venta: v.tipoVenta ?? 'normal',
+    venta_origen_id: v.tipoVenta === 'recuperada' ? v.ventaOrigenId ?? null : null,
+    programa_anterior: v.tipoVenta === 'recuperada' ? v.programaAnterior ?? null : null,
+    motivo_recuperacion: v.tipoVenta === 'recuperada' ? v.motivoRecuperacion ?? null : null,
+    descuento: v.tipoVenta === 'recuperada' ? v.descuento ?? null : null,
     tipo_comprobante: v.tipoComprobante ?? null,
     origen_referido_id: v.origenReferidoId ?? null,
     promotor_id: v.promotorId ?? null,
@@ -253,7 +263,7 @@ export async function cambiarEstado(id: number, data: unknown, u: UsuarioSesion,
 
 export interface FiltrosVentas {
   q?: string; desde?: string; hasta?: string; promotorId?: number; programaId?: number; cicloId?: number;
-  modalidadId?: number; estado?: string; cursoId?: number; orden?: string; dir?: 'asc' | 'desc'; pagina?: number; porPagina?: number;
+  modalidadId?: number; estado?: string; tipo?: string; cursoId?: number; orden?: string; dir?: 'asc' | 'desc'; pagina?: number; porPagina?: number;
 }
 
 const ORDENES: Record<string, string> = {
@@ -282,7 +292,8 @@ export function whereVentas(f: FiltrosVentas, u: UsuarioSesion) {
     ${f.cicloId ? sql`AND v.ciclo_id = ${f.cicloId}` : sql``}
     ${f.modalidadId ? sql`AND v.modalidad_id = ${f.modalidadId}` : sql``}
     ${f.cursoId ? sql`AND EXISTS (SELECT 1 FROM venta_cursos x WHERE x.venta_id = v.id AND x.curso_id = ${f.cursoId})` : sql``}
-    ${f.estado && estados.includes(f.estado) ? sql`AND v.estado = ${f.estado}` : sql``}`;
+    ${f.estado && estados.includes(f.estado) ? sql`AND v.estado = ${f.estado}` : sql``}
+    ${f.tipo === 'normal' || f.tipo === 'recuperada' ? sql`AND v.tipo_venta = ${f.tipo}` : sql``}`;
 }
 
 export async function listarVentas(f: FiltrosVentas, u: UsuarioSesion) {
@@ -292,7 +303,7 @@ export async function listarVentas(f: FiltrosVentas, u: UsuarioSesion) {
   const col = ORDENES[f.orden ?? ''] ?? 'v.numero';
   const dir = f.dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await sql`
-    SELECT v.id, v.numero, v.fecha_registro, v.estado, v.monto_total, v.monto_mensualidad, v.tipo_comprobante,
+    SELECT v.id, v.numero, v.fecha_registro, v.estado, v.monto_total, v.monto_mensualidad, v.tipo_comprobante, v.tipo_venta,
       a.dni, a.apellidos || ', ' || a.nombres AS alumno,
       pr.nombres || ' ' || pr.apellidos AS promotor,
       p.codigo AS programa, m.nombre AS modalidad, c.codigo AS ciclo,
@@ -321,6 +332,7 @@ export async function obtenerVenta(id: number, u: UsuarioSesion) {
       pr.nombres || ' ' || pr.apellidos AS promotor, pr.dni AS promotor_dni, pr.codigo AS promotor_codigo,
       o.nombre AS origen_referido, ci.codigo AS ciclo, ci.nombre AS ciclo_nombre,
       p.codigo AS programa, p.nombre AS programa_nombre, ce.codigo AS certificacion, ce.nombre AS certificacion_nombre,
+      (SELECT vo.numero FROM ventas vo WHERE vo.id = v.venta_origen_id) AS venta_origen_numero,
       m.nombre AS modalidad, m.genera_cuotas, d.nombre AS duracion, d.meses AS duracion_meses, pm.nombre AS promocion,
       ur.nombre AS registrado_por_nombre, ua.nombre AS actualizado_por_nombre, uv.nombre AS validado_por_nombre, un.nombre AS anulado_por_nombre
     FROM ventas v
@@ -356,6 +368,7 @@ export function ventaAFormulario(d: Awaited<ReturnType<typeof obtenerVenta>>) {
   const v = d.venta;
   const inicial = d.pagos.find((p) => p.es_inicial && p.estado !== 'anulado');
   return {
+    tipoVenta: v.tipo_venta, ventaOrigenId: v.venta_origen_id, programaAnterior: v.programa_anterior, motivoRecuperacion: v.motivo_recuperacion, descuento: v.descuento,
     tipoComprobante: v.tipo_comprobante, origenReferidoId: v.origen_referido_id, promotorId: v.promotor_id, cicloId: v.ciclo_id,
     alumno: {
       id: v.alumno_id, dni: v.alumno_dni, apellidos: v.alumno_apellidos, nombres: v.alumno_nombres, correo: v.alumno_correo,

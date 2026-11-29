@@ -16,7 +16,7 @@ const url = Astro.url;
 const f = filtrosDesdeUrl(url);
 const [res, cat, promotores] = await Promise.all([listarVentas(f, u), catalogosActivos(), u.rol === 'vendedor' ? [] : promotoresActivos()]);
 const q = url.searchParams;
-const filtrosActivos = ['desde', 'hasta', 'promotor', 'programa', 'ciclo', 'modalidad', 'estado'].filter((k) => q.get(k)).length;
+const filtrosActivos = ['desde', 'hasta', 'promotor', 'programa', 'ciclo', 'modalidad', 'estado', 'tipo'].filter((k) => q.get(k)).length;
 const exportUrl = (fmt: string) => { const e = new URLSearchParams(q); e.delete('pagina'); e.set('formato', fmt); return `/api/ventas/exportar?${e}`; };
 const error = q.get('error');
 ---
@@ -51,6 +51,8 @@ const error = q.get('error');
       <div class="field"><label for="hasta">Hasta</label><input class="input" type="date" id="hasta" name="hasta" value={q.get('hasta') ?? ''} /></div>
       <div class="field"><label for="estado">Estado</label>
         <select class="input" id="estado" name="estado"><option value="">Todos</option>{Object.entries(ESTADOS_VENTA).map(([k, v]) => <option value={k} selected={q.get('estado') === k}>{v}</option>)}</select></div>
+      <div class="field"><label for="tipo">Tipo</label>
+        <select class="input" id="tipo" name="tipo"><option value="">Todas</option><option value="normal" selected={q.get('tipo') === 'normal'}>Normal</option><option value="recuperada" selected={q.get('tipo') === 'recuperada'}>Recuperada</option></select></div>
       <button class="btn" type="button" id="mas-filtros" aria-expanded={filtrosActivos > 2 ? 'true' : 'false'}><Icon name="filter" size="sm" />Más filtros{filtrosActivos ? ` (${filtrosActivos})` : ''}</button>
       <div class="filters-extra" hidden={!(q.get('promotor') || q.get('programa') || q.get('ciclo') || q.get('modalidad'))}>
         {u.rol !== 'vendedor' && <div class="field"><label for="promotor">Promotor</label>
@@ -88,7 +90,7 @@ const error = q.get('error');
         <tbody>
           {res.rows.map((r) => (
             <tr data-href={`/ventas/${r.id}`}>
-              <td class="tnum cell-main">{r.numero}</td>
+              <td class="tnum cell-main">{r.numero}{r.tipo_venta === 'recuperada' && <span class="tag-rec" title="Venta recuperada">Recuperada</span>}</td>
               <td class="nowrap tnum">{fecha(r.fecha_registro)}</td>
               <td><div class="cell-main">{r.alumno ?? '—'}</div><div class="cell-sub tnum">DNI {r.dni ?? '—'}</div></td>
               {u.rol !== 'vendedor' && <td class="hide-sm">{r.promotor ?? <span class="muted">Sin asignar</span>}</td>}

@@ -59,7 +59,7 @@ const next = Astro.url.searchParams.get('next') ?? '/';
     ocupado(btn, true);
     err.hidden = true;
     const r = await api('/api/auth/login', { body: { identificador: fd.get('identificador'), password: fd.get('password'), recordar: fd.get('recordar') === 'on' } });
-    if (r.ok) { location.href = form.dataset.next!; return; }
+    if (r.ok) { const n = form.dataset.next!; location.href = n === '/' ? (r.data.inicio ?? '/') : n; return; }
     ocupado(btn, false);
     err.querySelector('span')!.textContent = r.data.error ?? 'No se pudo iniciar sesión.';
     err.hidden = false;

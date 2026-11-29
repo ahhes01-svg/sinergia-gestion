@@ -17,5 +17,6 @@ export const POST = endpoint(async (ctx) => {
     httpOnly: true, sameSite: 'lax', path: '/', secure: ctx.url.protocol === 'https:',
     ...(r.data.recordar ? { expires: res.expira } : {}),
   });
-  return json({ ok: true });
+  // El vendedor empieza eligiendo qué tipo de venta va a registrar.
+  return json({ ok: true, inicio: res.rol === 'vendedor' ? '/ventas/nueva' : '/' });
 });

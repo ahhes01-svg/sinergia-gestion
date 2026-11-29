@@ -46,7 +46,15 @@ export async function buscarPorDni(dni: string, u: UsuarioSesion) {
   const [a] = await sql`
     SELECT a.*, (SELECT count(*)::int FROM ventas v WHERE v.alumno_id = a.id AND v.estado <> 'anulada') AS ventas
     FROM alumnos a WHERE a.dni = ${dni}`;
-  return a ?? null;
+  if (!a) return null;
+  // Inscripciones anteriores: sirven para enlazar una venta recuperada con la que quedó inconclusa
+  a.historial = await sql`
+    SELECT v.id, v.numero, v.estado, v.fecha_registro, p.codigo AS programa, p.nombre AS programa_nombre,
+      (SELECT count(*)::int FROM pagos g WHERE g.venta_id = v.id AND g.estado = 'pendiente' AND g.fecha_vencimiento < current_date) AS cuotas_vencidas
+    FROM ventas v LEFT JOIN programas p ON p.id = v.programa_id
+    WHERE v.alumno_id = ${a.id} AND v.estado <> 'borrador'
+    ORDER BY v.fecha_registro DESC LIMIT 20`;
+  return a;
 }
 
 export async function listarAlumnos(f: { q?: string; multiples?: boolean; pagina?: number; porPagina?: number }, u: UsuarioSesion) {

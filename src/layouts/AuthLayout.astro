@@ -9,63 +9,39 @@ const { titulo } = Astro.props;
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#f5f5f7" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <title>{titulo} · Instituto Sinergia</title>
-  <style>
-    .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: #fff; }
-    .auth-side {
-      position: relative; overflow: hidden; background: var(--navy-900); color: #d6e0ec; padding: 48px 56px;
-      display: flex; flex-direction: column; justify-content: space-between;
-    }
-    /* trama de líneas finas: referencia a cuadernos de registro, sin efectos llamativos */
-    .auth-side::before {
-      content: ''; position: absolute; inset: 0; opacity: .07; pointer-events: none;
-      background-image: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 32px);
-    }
-    .auth-side::after {
-      content: ''; position: absolute; left: 56px; top: 0; bottom: 0; width: 1px; background: var(--gold-500); opacity: .35;
-    }
-    .auth-side > * { position: relative; z-index: 1; padding-left: 28px; }
-    .auth-brand { display: flex; align-items: center; gap: 12px; color: #fff; }
-    .auth-brand .brand-mark { width: 40px; height: 40px; font-size: 21px; }
-    .auth-brand b { font-size: 16px; letter-spacing: .14em; display: block; }
-    .auth-brand small { color: #8fa3bb; font-size: 12.5px; }
-    .auth-claim h2 { color: #fff; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; max-width: 440px; }
-    .auth-claim p { margin-top: 14px; max-width: 420px; color: #a9bad0; font-size: 14.5px; }
-    .auth-facts { display: flex; gap: 36px; font-size: 12.5px; color: #8fa3bb; }
-    .auth-facts b { display: block; color: #fff; font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
-    .auth-main { display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
-    .auth-card { width: 100%; max-width: 380px; }
-    .auth-card h1 { font-size: 24px; }
-    .auth-card > p { color: var(--ink-500); margin: 6px 0 28px; }
-    .auth-foot { margin-top: 36px; font-size: 12px; color: var(--ink-400); }
-    @media (max-width: 860px) {
-      .auth { grid-template-columns: 1fr; }
-      .auth-side { padding: 28px 24px; min-height: auto; }
-      .auth-side::after { left: 24px; }
-      .auth-claim, .auth-facts { display: none; }
-    }
+  <style is:global>
+    body { background: var(--canvas); }
+    .auth { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 20px; }
+    .auth-top { width: 100%; max-width: 1080px; display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+    .auth-brand { display: flex; align-items: center; gap: 10px; color: var(--ink-900); font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
+    .auth-brand:hover { text-decoration: none; }
+    .auth-top small { color: var(--ink-400); font-size: 12.5px; }
+    .auth-main { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 0 56px; }
+    .auth-card { width: 100%; max-width: 420px; text-align: center; animation: rise .6s var(--ease); }
+    .auth-card .seal { width: 64px; height: 64px; border-radius: 16px; font-size: 30px; margin: 0 auto 22px; box-shadow: 0 8px 24px -6px rgba(12, 35, 64, .45), inset 0 0 0 .5px rgba(255,255,255,.12); }
+    .auth-card h1 { font-size: 32px; letter-spacing: -.03em; }
+    .auth-card > p { color: var(--ink-500); margin: 10px auto 30px; font-size: 16px; max-width: 340px; letter-spacing: -.012em; }
+    .auth-card form, .auth-card .alert { text-align: left; }
+    .auth-foot { padding: 20px 0 26px; font-size: 12px; color: var(--ink-400); text-align: center; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
   </style>
 </head>
 <body>
   <div class="auth">
-    <section class="auth-side" aria-hidden="true">
-      <div class="auth-brand"><span class="brand-mark">S</span><span><b>SINERGIA</b><small>Instituto de formación profesional</small></span></div>
-      <div class="auth-claim">
-        <h2>Cada inscripción, registrada con orden y trazabilidad.</h2>
-        <p>Ventas, alumnos, pagos y promotores en un solo lugar, con la información que el equipo comercial y académico necesita a diario.</p>
-      </div>
-      <div class="auth-facts">
-        <div><b>Registro integral</b>Datos del alumno, programa y pagos</div>
-        <div><b>Control</b>Validación y auditoría de cada venta</div>
-      </div>
-    </section>
+    <header class="auth-top">
+      <a href="/login" class="auth-brand"><span class="brand-mark">S</span>Instituto Sinergia</a>
+      <small>Gestión comercial</small>
+    </header>
     <main class="auth-main">
       <div class="auth-card">
+        <span class="brand-mark seal">S</span>
         <slot />
-        <p class="auth-foot">© {new Date().getFullYear()} Instituto Sinergia · Acceso exclusivo para personal autorizado.</p>
       </div>
     </main>
+    <footer class="auth-foot">© {new Date().getFullYear()} Instituto Sinergia · Acceso exclusivo para personal autorizado.</footer>
   </div>
 </body>
 </html>

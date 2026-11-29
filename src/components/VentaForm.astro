@@ -9,8 +9,10 @@ interface Props {
   inicial?: Record<string, any> | null;
   venta?: { id: number; numero: number; estado: string; fecha_registro: string | Date; registrado_por_nombre?: string } | null;
   siguienteNumero?: number | null;
+  tipo?: 'normal' | 'recuperada';
 }
-const { catalogos: c, promotores, inicial = null, venta = null, siguienteNumero } = Astro.props;
+const { catalogos: c, promotores, inicial = null, venta = null, siguienteNumero, tipo } = Astro.props;
+const tipoInicial = (inicial as any)?.tipoVenta ?? tipo ?? 'normal';
 const u = Astro.locals.usuario!;
 const esVendedor = u.rol === 'vendedor';
 const promotorPropio = esVendedor ? promotores.find((p) => p.id === u.promotorId) : null;
@@ -43,7 +45,15 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <span class="label">Fecha y hora de registro</span>
           <div class="input readonly-box tnum" id="reloj">{venta ? fechaHora(venta.fecha_registro) : fechaHora(new Date())}</div>
         </div>
-        <div class="field c-5" data-campo="tipoComprobante">
+        <div class="field c-5" data-campo="tipoVenta">
+          <span class="label">Tipo de venta <span class="req">*</span></span>
+          <div class="segmented" role="radiogroup" aria-label="Tipo de venta">
+            <label><input type="radio" name="tipoVenta" value="normal" checked={tipoInicial !== 'recuperada'} /><span>Venta normal</span></label>
+            <label><input type="radio" name="tipoVenta" value="recuperada" checked={tipoInicial === 'recuperada'} /><span>Venta recuperada</span></label>
+          </div>
+          <span class="error-msg"></span>
+        </div>
+        <div class="field c-4" data-campo="tipoComprobante">
           <span class="label">Tipo de comprobante <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Tipo de comprobante">
             <label><input type="radio" name="tipoComprobante" value="boleta" /><span>Boleta</span></label>
@@ -75,12 +85,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <select class="input" id="cicloId" name="cicloId"><option value="">Selecciona…</option>{opt(c.ciclos, (x) => `${x.codigo} · ${x.nombre}`).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="origenReferidoId">
+        <div class="field c-4" data-campo="origenReferidoId">
           <label for="origenReferidoId">Origen de referido <span class="req">*</span></label>
           <select class="input" id="origenReferidoId" name="origenReferidoId"><option value="">Selecciona…</option>{opt(c.origenes_referido).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6">
+        <div class="field c-4">
           <span class="label">Registrado por</span>
           <div class="input readonly-box">{venta?.registrado_por_nombre ?? u.nombre}</div>
         </div>
@@ -105,6 +115,31 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
         <div class="field c-4" data-campo="alumno.nombres"><label for="alumno.nombres">Nombres <span class="req">*</span></label><input class="input upper" id="alumno.nombres" name="alumno.nombres" autocomplete="off" /><span class="error-msg"></span></div>
         <div class="c-12" id="alumno-existente" hidden>
           <div class="alert alert-info"><Icon name="user-round-check" /><div><b class="ae-nombre"></b><div class="small ae-detalle"></div></div></div>
+        </div>
+        <div class="c-12 rec-box" data-rec hidden>
+          <div class="rec-head"><Icon name="history" size="sm" /><div><b>Datos de recuperación</b><span>El alumno no culminó o no pagó un diplomado y vuelve con descuento.</span></div></div>
+          <div class="form-grid">
+            <div class="field c-6" data-campo="ventaOrigenId">
+              <label for="ventaOrigenId">Venta anterior del alumno</label>
+              <select class="input" id="ventaOrigenId" name="ventaOrigenId"><option value="">Ingresa el DNI para ver sus ventas</option></select>
+              <span class="hint" id="origen-hint">Elige la inscripción que quedó pendiente.</span>
+              <span class="error-msg"></span>
+            </div>
+            <div class="field c-6" data-campo="programaAnterior">
+              <label for="programaAnterior">Diplomado anterior</label>
+              <input class="input" id="programaAnterior" name="programaAnterior" placeholder="Si la venta no está en el sistema, escríbelo aquí" />
+              <span class="error-msg"></span>
+            </div>
+            <div class="field c-12" data-campo="motivoRecuperacion">
+              <span class="label">Motivo <span class="req">*</span></span>
+              <div class="segmented" role="radiogroup" aria-label="Motivo de recuperación">
+                <label><input type="radio" name="motivoRecuperacion" value="no_culmino" /><span>No culminó</span></label>
+                <label><input type="radio" name="motivoRecuperacion" value="no_pago" /><span>No pagó sus cuotas</span></label>
+                <label><input type="radio" name="motivoRecuperacion" value="ambos" /><span>Ambos</span></label>
+              </div>
+              <span class="error-msg"></span>
+            </div>
+          </div>
         </div>
         <div class="field c-6" data-campo="alumno.correo"><label for="alumno.correo">Correo electrónico</label><input class="input" type="email" id="alumno.correo" name="alumno.correo" autocomplete="off" placeholder="nombre@correo.com" /><span class="error-msg"></span></div>
         <div class="field c-3" data-campo="alumno.celular"><label for="alumno.celular">Número de celular <span class="req">*</span></label><input class="input tnum" id="alumno.celular" name="alumno.celular" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><span class="error-msg"></span></div>
@@ -191,6 +226,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <select class="input" id="promocionId" name="promocionId"><option value="">Selecciona…</option>{opt(c.promociones).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
+        <div class="field c-6" data-campo="descuento" data-rec hidden><label for="descuento">Descuento otorgado <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="descuento" name="descuento" inputmode="decimal" placeholder="0.00" /></div><span class="hint">Por recuperación. Los montos de abajo ya deben incluirlo.</span><span class="error-msg"></span></div>
         <div class="field c-6" data-campo="seInscribeCon"><label for="seInscribeCon">Se inscribe con</label><input class="input" id="seInscribeCon" name="seInscribeCon" placeholder="Ej. compañera de trabajo, convenio…" /><span class="error-msg"></span></div>
 
         <div class="c-12 subhead"><Icon name="receipt" size="sm" /> Pago inicial</div>
@@ -263,7 +299,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .sec-state.err { color: var(--err-700); }
   .readonly-box { display: flex; align-items: center; background: var(--canvas); color: var(--ink-700); border-color: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .upper { text-transform: uppercase; }
-  .subhead { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-500); padding-top: 6px; border-top: 1px dashed var(--line); margin-top: 2px; padding-top: 14px; }
+  .subhead { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink-900); letter-spacing: -.01em; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 18px; }
+  .subhead .icon { color: var(--accent); }
   .cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
   .curso { position: relative; display: block; cursor: pointer; }
   .curso input { position: absolute; opacity: 0; }
@@ -285,7 +322,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .importes { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--canvas); border-radius: var(--radius-sm); font-size: 13px; }
   .importes .total { border-top: 1px solid var(--line-strong); padding-top: 8px; font-weight: 650; font-size: 14px; }
   .importes .total b { color: var(--navy-800); font-size: 16px; }
-  [data-cuotas][hidden] { display: none !important; }
+  [data-cuotas][hidden], [data-rec][hidden] { display: none !important; }
+  .rec-box { background: var(--gold-100); border-radius: 14px; padding: 16px 18px 18px; }
+  .rec-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
+  .rec-head .icon { color: #8a6516; margin-top: 2px; }
+  .rec-head b { display: block; font-size: 14px; font-weight: 600; }
+  .rec-head span { display: block; font-size: 12.5px; color: #7a6a48; }
   @media (max-width: 1100px) {
     .venta-layout { grid-template-columns: 1fr; }
     .venta-aside { position: sticky; bottom: 0; top: auto; z-index: 20; }
@@ -422,23 +464,47 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     hint.textContent = 'Buscando…';
     const r = await api(`/api/alumnos/dni/${dni}`);
     hint.textContent = 'Al ingresar el DNI se buscará si el alumno ya está registrado.';
-    if (!r.ok || !r.data.alumno) { box.hidden = true; $('alumno.id').value = ''; return; }
+    if (!r.ok || !r.data.alumno) { box.hidden = true; $('alumno.id').value = ''; pintarHistorial([]); return; }
     const a = r.data.alumno;
+    pintarHistorial(a.historial ?? []);
     box.hidden = false;
     box.querySelector('.ae-nombre')!.textContent = `Alumno ya registrado: ${a.apellidos}, ${a.nombres}`;
     box.querySelector('.ae-detalle')!.textContent = `${a.ventas} inscripción(es) previa(s). Se completaron sus datos; si corriges alguno, se actualizará su ficha con registro en el historial.`;
     escribir({ alumno: { id: a.id, apellidos: a.apellidos, nombres: a.nombres, correo: a.correo, celular: a.celular, telefonoReferencia: a.telefono_referencia, parentescoReferencia: a.parentesco_referencia, ciudad: a.ciudad, sector: a.sector, profesion: a.profesion, gradoAcademico: a.grado_academico, edad: a.edad, direccion: a.direccion } });
     validarEnVivo();
   }
+  // ------------------------------------------------ venta recuperada
+  const selOrigen = $<HTMLSelectElement>('ventaOrigenId');
+  const ESTADO_TXT: Record<string, string> = { registrada: 'registrada', pendiente_validacion: 'por validar', validada: 'validada', observada: 'observada', anulada: 'anulada' };
+  function pintarHistorial(lista: any[], valor = selOrigen.value) {
+    const hint = document.getElementById('origen-hint')!;
+    selOrigen.innerHTML = '';
+    selOrigen.add(new Option(lista.length ? 'Selecciona la venta…' : 'Sin ventas anteriores en el sistema', ''));
+    for (const h of lista.filter((h) => String(h.id) !== ventaId)) {
+      const vencidas = h.cuotas_vencidas ? ` · ${h.cuotas_vencidas} cuota(s) vencida(s)` : '';
+      selOrigen.add(new Option(`N.º ${h.numero} · ${h.programa ?? 'Sin programa'} · ${ESTADO_TXT[h.estado] ?? h.estado}${vencidas}`, String(h.id)));
+    }
+    selOrigen.value = [...selOrigen.options].some((o) => o.value === String(valor ?? '')) ? String(valor ?? '') : '';
+    hint.textContent = lista.length ? 'Elige la inscripción que quedó pendiente.' : 'Escribe el diplomado anterior en el campo de al lado.';
+  }
+  function aplicarTipo() {
+    const rec = form.querySelector<HTMLInputElement>('[name=tipoVenta]:checked')?.value === 'recuperada';
+    form.querySelectorAll<HTMLElement>('[data-rec]').forEach((el) => (el.hidden = !rec));
+    form.dataset.tipo = rec ? 'recuperada' : 'normal';
+  }
+  form.querySelectorAll('[name=tipoVenta]').forEach((r) => r.addEventListener('change', () => { aplicarTipo(); if (tocado) validarEnVivo(); }));
+  aplicarTipo();
+  if (inicial?.alumno?.dni) api(`/api/alumnos/dni/${inicial.alumno.dni}`).then((r) => { if (r.ok && r.data.alumno) pintarHistorial(r.data.alumno.historial ?? [], inicial.ventaOrigenId); });
+
   $('alumno.dni').addEventListener('input', () => { if ($('alumno.dni').value.length === 8) buscarDni(); });
   $('alumno.dni').addEventListener('blur', buscarDni);
 
   // ------------------------------------------------ validación
   const SECCIONES: Record<string, string[]> = {
-    venta: ['tipoComprobante', 'promotorId', 'cicloId', 'origenReferidoId'],
-    alumno: ['alumno.'],
+    venta: ['tipoVenta', 'tipoComprobante', 'promotorId', 'cicloId', 'origenReferidoId'],
+    alumno: ['alumno.', 'ventaOrigenId', 'programaAnterior', 'motivoRecuperacion'],
     academica: ['programaId', 'certificacionId', 'cursoIds', 'modalidadId', 'duracionId', 'fechaInicio'],
-    economica: ['promocionId', 'pagoInicial.', 'montoMensualidad', 'fechaPrimerPago', 'numeroCuotas', 'seInscribeCon', 'observacionesEconomicas'],
+    economica: ['descuento', 'promocionId', 'pagoInicial.', 'montoMensualidad', 'fechaPrimerPago', 'numeroCuotas', 'seInscribeCon', 'observacionesEconomicas'],
   };
   const seccionDe = (campo: string) => Object.entries(SECCIONES).find(([, ps]) => ps.some((p) => (p.endsWith('.') ? campo.startsWith(p) : campo === p)))?.[0];
 
@@ -533,7 +599,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   }
 
   // ------------------------------------------------ inicio
-  if (inicial) { escribir(inicial); if (inicial.alumno?.dni) ultimoDni = inicial.alumno.dni; }
+  if (inicial) { escribir(inicial); aplicarTipo(); if (inicial.alumno?.dni) ultimoDni = inicial.alumno.dni; }
   else {
     const mat = cat.conceptos.find((x: any) => x.codigo === 'MATRICULA');
     if (mat) $('pagoInicial.conceptoId').value = String(mat.id);

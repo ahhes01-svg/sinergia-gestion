@@ -9,11 +9,11 @@ const { id, tipo, etiquetas, series, moneda = false, alto = 'md' } = Astro.props
 <script>
   import { Chart, BarController, BarElement, LineController, LineElement, PointElement, DoughnutController, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler } from 'chart.js';
   Chart.register(BarController, BarElement, LineController, LineElement, PointElement, DoughnutController, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler);
-  Chart.defaults.font.family = "'Public Sans Variable', system-ui, sans-serif";
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.font.size = 12;
-  Chart.defaults.color = '#5b6675';
+  Chart.defaults.color = '#86868b';
   // Paleta institucional ordenada: azules y un dorado de acento; luego tonos neutros.
-  const PALETA = ['#12355b', '#3f78b5', '#c39434', '#7fa7d1', '#5b6675', '#a9c3df', '#8c6a2a', '#cfd5de'];
+  const PALETA = ['#0a5cc2', '#5ac8fa', '#c8a04a', '#34c759', '#af52de', '#ff9f0a', '#8e8e93', '#d1d1d6'];
   const soles = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
   document.querySelectorAll<HTMLCanvasElement>('canvas[data-grafico]').forEach((cv) => {
     if ((cv as any)._chart) return;
@@ -24,10 +24,10 @@ const { id, tipo, etiquetas, series, moneda = false, alto = 'md' } = Astro.props
     const dona = tipo === 'doughnut';
     const datasets = g.series.map((s: any, i: number) => ({
       label: s.nombre, data: s.datos,
-      backgroundColor: dona ? PALETA : s.tenue ? '#cfd5de' : s.color ?? PALETA[i],
-      borderColor: dona ? '#fff' : s.tenue ? '#a9b1bc' : s.color ?? PALETA[i],
-      borderWidth: dona ? 2 : tipo === 'line' ? 2 : 0,
-      borderRadius: tipo === 'bar' ? 3 : 0, maxBarThickness: 34,
+      backgroundColor: dona ? PALETA : s.tenue ? '#d1d1d6' : s.color ?? PALETA[i],
+      borderColor: dona ? '#fff' : s.tenue ? '#c7c7cc' : s.color ?? PALETA[i],
+      borderWidth: dona ? 3 : tipo === 'line' ? 2.5 : 0,
+      borderRadius: tipo === 'bar' ? 6 : 0, borderSkipped: false, maxBarThickness: 28,
       pointRadius: tipo === 'line' ? 0 : undefined, pointHoverRadius: 4, tension: 0.25,
       borderDash: s.tenue && tipo === 'line' ? [4, 4] : undefined,
       fill: false,
@@ -41,11 +41,11 @@ const { id, tipo, etiquetas, series, moneda = false, alto = 'md' } = Astro.props
         cutout: dona ? '62%' : undefined,
         plugins: {
           legend: { display: dona || g.series.length > 1, position: dona ? 'right' : 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded' } },
-          tooltip: { backgroundColor: '#141b24', padding: 10, cornerRadius: 6, callbacks: { label: (c: any) => ` ${c.dataset.label}: ${fmt(dona ? c.parsed : horizontal ? c.parsed.x : c.parsed.y)}` } },
+          tooltip: { backgroundColor: 'rgba(29,29,31,.92)', padding: 10, cornerRadius: 10, callbacks: { label: (c: any) => ` ${c.dataset.label}: ${fmt(dona ? c.parsed : horizontal ? c.parsed.x : c.parsed.y)}` } },
         },
         scales: dona ? {} : {
-          x: { grid: { display: horizontal, color: '#eef1f4' }, border: { display: false }, ticks: horizontal ? { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } : { maxRotation: 0, autoSkip: true } },
-          y: { grid: { display: !horizontal, color: '#eef1f4' }, border: { display: false }, beginAtZero: true, ticks: horizontal ? { autoSkip: false } : { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } },
+          x: { grid: { display: horizontal, color: 'rgba(0,0,0,.06)' }, border: { display: false }, ticks: horizontal ? { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } : { maxRotation: 0, autoSkip: true } },
+          y: { grid: { display: !horizontal, color: 'rgba(0,0,0,.06)' }, border: { display: false }, beginAtZero: true, ticks: horizontal ? { autoSkip: false } : { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } },
         },
       },
     });
