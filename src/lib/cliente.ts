@@ -76,6 +76,33 @@ export function confirmar(o: OpcionesConfirmar): Promise<string | null> {
   });
 }
 
+export interface OpcionElegir { valor: string; texto: string; estilo?: 'primary' | 'danger' | 'ghost' | '' }
+/** Diálogo con varias salidas (p. ej. Seguir editando / Salir sin guardar / Guardar borrador). Devuelve el valor elegido o null. */
+export function elegir(o: { titulo: string; mensaje: string; icono?: string; opciones: OpcionElegir[] }): Promise<string | null> {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'modal modal-aviso';
+    d.innerHTML = `<div class="aviso-ic">${o.icono ?? '!'}</div><h2></h2><p class="aviso-msg"></p><div class="aviso-acc"></div>`;
+    d.querySelector('h2')!.textContent = o.titulo;
+    d.querySelector('.aviso-msg')!.textContent = o.mensaje;
+    let res: string | null = null;
+    const acc = d.querySelector('.aviso-acc')!;
+    for (const op of o.opciones) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn ${op.estilo === 'primary' ? 'btn-primary' : op.estilo === 'danger' ? 'btn-danger' : op.estilo === 'ghost' ? 'btn-ghost' : ''}`;
+      b.textContent = op.texto;
+      b.addEventListener('click', () => { res = op.valor; d.close(); });
+      acc.append(b);
+    }
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolve(res); });
+    document.body.append(d);
+    d.showModal();
+    (acc.querySelector('.btn-primary') as HTMLElement | null ?? acc.lastElementChild as HTMLElement)?.focus();
+  });
+}
+
 /** Pinta errores { 'alumno.dni': 'mensaje' } junto a los campos con data-campo correspondiente. */
 export function pintarErrores(raiz: HTMLElement, errores: Record<string, string> | null | undefined) {
   raiz.querySelectorAll('.field.invalid').forEach((f) => f.classList.remove('invalid'));

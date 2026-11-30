@@ -8,7 +8,7 @@ import { listarVentas } from '../../server/services/ventas';
 import { catalogosActivos } from '../../server/services/catalogos';
 import { promotoresActivos } from '../../server/services/promotores';
 import { filtrosDesdeUrl } from '../../lib/filtros';
-import { soles, fecha } from '../../lib/format';
+import { soles, fecha, nombrePropio } from '../../lib/format';
 import { ESTADOS_VENTA } from '../../server/validation/comunes';
 
 const u = Astro.locals.usuario!;
@@ -16,7 +16,7 @@ const url = Astro.url;
 const f = filtrosDesdeUrl(url);
 const [res, cat, promotores] = await Promise.all([listarVentas(f, u), catalogosActivos(), u.rol === 'vendedor' ? [] : promotoresActivos()]);
 const q = url.searchParams;
-const filtrosActivos = ['desde', 'hasta', 'promotor', 'programa', 'ciclo', 'modalidad', 'estado'].filter((k) => q.get(k)).length;
+const filtrosActivos = ['desde', 'hasta', 'promotor', 'programa', 'ciclo', 'modalidad', 'estado', 'tipo'].filter((k) => q.get(k)).length;
 const exportUrl = (fmt: string) => { const e = new URLSearchParams(q); e.delete('pagina'); e.set('formato', fmt); return `/api/ventas/exportar?${e}`; };
 const error = q.get('error');
 ---
@@ -51,6 +51,8 @@ const error = q.get('error');
       <div class="field"><label for="hasta">Hasta</label><input class="input" type="date" id="hasta" name="hasta" value={q.get('hasta') ?? ''} /></div>
       <div class="field"><label for="estado">Estado</label>
         <select class="input" id="estado" name="estado"><option value="">Todos</option>{Object.entries(ESTADOS_VENTA).map(([k, v]) => <option value={k} selected={q.get('estado') === k}>{v}</option>)}</select></div>
+      <div class="field"><label for="tipo">Tipo</label>
+        <select class="input" id="tipo" name="tipo"><option value="">Todas</option><option value="normal" selected={q.get('tipo') === 'normal'}>Normal</option><option value="recuperada" selected={q.get('tipo') === 'recuperada'}>Recuperada</option></select></div>
       <button class="btn" type="button" id="mas-filtros" aria-expanded={filtrosActivos > 2 ? 'true' : 'false'}><Icon name="filter" size="sm" />Más filtros{filtrosActivos ? ` (${filtrosActivos})` : ''}</button>
       <div class="filters-extra" hidden={!(q.get('promotor') || q.get('programa') || q.get('ciclo') || q.get('modalidad'))}>
         {u.rol !== 'vendedor' && <div class="field"><label for="promotor">Promotor</label>
@@ -63,7 +65,7 @@ const error = q.get('error');
           <select class="input" id="modalidad" name="modalidad"><option value="">Todas</option>{cat.modalidades.map((p) => <option value={p.id} selected={q.get('modalidad') === String(p.id)}>{p.nombre}</option>)}</select></div>
       </div>
       <div class="row" style="gap:6px">
-        <button class="btn btn-primary" type="submit">Aplicar</button>
+        <button class="btn btn-primary" type="submit"><Icon name="search" size="sm" />Buscar</button>
         {[...q.keys()].some((k) => k !== 'pagina') && <a class="btn btn-ghost" href="/ventas">Limpiar</a>}
       </div>
       <input type="hidden" name="orden" value={q.get('orden') ?? ''} />
@@ -82,18 +84,18 @@ const error = q.get('error');
             <th class="hide-sm">Modalidad</th>
             <SortTh campo="monto" url={url} class="right">Monto</SortTh>
             <SortTh campo="estado" url={url}>Estado</SortTh>
-            <th class="right"><span class="sr-only">Acciones</span></th>
+            <th class="right"><span class="sr-only">Ver ficha</span></th>
           </tr>
         </thead>
         <tbody>
           {res.rows.map((r) => (
             <tr data-href={`/ventas/${r.id}`}>
-              <td class="tnum cell-main">{r.numero}</td>
+              <td class="tnum cell-main">{r.numero}{r.tipo_venta === 'recuperada' && <span class="tag-rec" title="Venta recuperada">Recuperada</span>}</td>
               <td class="nowrap tnum">{fecha(r.fecha_registro)}</td>
               <td><div class="cell-main">{r.alumno ?? '—'}</div><div class="cell-sub tnum">DNI {r.dni ?? '—'}</div></td>
-              {u.rol !== 'vendedor' && <td class="hide-sm">{r.promotor ?? <span class="muted">Sin asignar</span>}</td>}
+              {u.rol !== 'vendedor' && <td class="hide-sm nowrap">{r.promotor ? nombrePropio(r.promotor) : <span class="muted">Sin asignar</span>}</td>}
               <td class="hide-sm">{r.programa ? <span class="chip">{r.programa}</span> : <span class="muted">—</span>}<div class="cell-sub">{r.cursos ?? ''}</div></td>
-              <td class="hide-sm">{r.modalidad ?? '—'}</td>
+              <td class="hide-sm nowrap">{r.modalidad ? nombrePropio(r.modalidad) : '—'}</td>
               <td class="right tnum nowrap">{soles(r.monto_total)}</td>
               <td><EstadoBadge estado={r.estado} /></td>
               <td class="right nowrap">
@@ -113,6 +115,9 @@ const error = q.get('error');
 
 <style>
   .filters-extra { display: contents; }
+  .filters .field:not(.grow) { min-width: 0; flex: 0 1 140px; }
+  .filters .field.grow { min-width: 180px; }
+  @media (max-width: 900px) { .filters .field:not(.grow) { flex: 1 1 calc(50% - 5px); } }
   .filters-extra[hidden] { display: none; }
   .dropdown { position: relative; }
   .dd-menu { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 4px; min-width: 180px; z-index: 20; }
@@ -128,5 +133,6 @@ const error = q.get('error');
     b.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); });
     document.addEventListener('click', () => { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); });
   });
-  document.querySelectorAll<HTMLSelectElement>('#filtros select').forEach((s) => s.addEventListener('change', () => (s.form as HTMLFormElement).requestSubmit()));
+  // Los filtros se aplican solos al cambiar; el buscador, con Enter o con el botón
+  document.querySelectorAll<HTMLSelectElement | HTMLInputElement>('#filtros select, #filtros input[type=date]').forEach((s) => s.addEventListener('change', () => (s.form as HTMLFormElement).requestSubmit()));
 </script>

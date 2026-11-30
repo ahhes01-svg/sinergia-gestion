@@ -6,8 +6,8 @@ const restablecida = Astro.url.searchParams.has('restablecida');
 const next = Astro.url.searchParams.get('next') ?? '/';
 ---
 <AuthLayout titulo="Iniciar sesión">
-  <h1>Iniciar sesión</h1>
-  <p>Ingresa con tu usuario institucional.</p>
+  <h1>Bienvenido</h1>
+  <p>Ingresa con tu usuario del instituto.</p>
   {salida && <div class="alert alert-info" style="margin-bottom:16px"><Icon name="info" />Cerraste sesión correctamente.</div>}
   {restablecida && <div class="alert alert-ok" style="margin-bottom:16px"><Icon name="circle-check" />Contraseña actualizada. Ya puedes ingresar.</div>}
   <div class="alert alert-error" id="login-error" style="margin-bottom:16px" hidden><Icon name="circle-alert" /><span></span></div>
@@ -28,7 +28,7 @@ const next = Astro.url.searchParams.get('next') ?? '/';
       <span class="error-msg">Ingresa tu contraseña.</span>
     </div>
     <label class="check"><input type="checkbox" name="recordar" /> Mantener la sesión iniciada en este equipo</label>
-    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:4px">Iniciar sesión</button>
+    <button class="btn btn-primary" type="submit" style="height:40px;margin-top:6px">Iniciar sesión</button>
   </form>
 </AuthLayout>
 <script>
@@ -45,6 +45,32 @@ const next = Astro.url.searchParams.get('next') ?? '/';
     tg.querySelector('[data-show]')!.toggleAttribute('hidden', ver);
     tg.querySelector('[data-hide]')!.toggleAttribute('hidden', !ver);
   });
+
+  // Transición de salida: el panel de la marca se extiende y cubre la pantalla
+  function entrar(destino: string, btn: HTMLButtonElement) {
+    const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // La animación completa solo en el primer ingreso del día; después se entra directo
+    let primeraDelDia = true;
+    try {
+      const hoy = new Date().toDateString();
+      primeraDelDia = localStorage.getItem('sinergia-ultimo-ingreso') !== hoy;
+      localStorage.setItem('sinergia-ultimo-ingreso', hoy);
+    } catch {}
+    if (reducido || !primeraDelDia) { location.href = destino; return; }
+    try { sessionStorage.setItem('sinergia-entrada', '1'); } catch {}
+    btn.removeAttribute('aria-busy');
+    btn.classList.add('listo');
+    btn.textContent = '✓  Listo';
+    const hero = document.querySelector('.auth-hero')!.getBoundingClientRect();
+    const c = document.createElement('div');
+    c.className = 'cortina';
+    c.style.setProperty('--der', `${Math.max(0, innerWidth - hero.right)}px`);
+    c.style.setProperty('--abajo', `${Math.max(0, innerHeight - hero.bottom)}px`);
+    c.innerHTML = '<div class="cortina-in"><img src="/marca/buho.webp" alt="" /><b>SINERGIA</b><small>Preparando tu espacio…</small><span class="barra"><i></i></span></div>';
+    document.body.appendChild(c);
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('abierta')));
+    setTimeout(() => { location.href = destino; }, 1050);
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -59,10 +85,11 @@ const next = Astro.url.searchParams.get('next') ?? '/';
     ocupado(btn, true);
     err.hidden = true;
     const r = await api('/api/auth/login', { body: { identificador: fd.get('identificador'), password: fd.get('password'), recordar: fd.get('recordar') === 'on' } });
-    if (r.ok) { location.href = form.dataset.next!; return; }
+    if (r.ok) { const n = form.dataset.next!; entrar(n === '/' ? (r.data.inicio ?? '/') : n, btn!); return; }
     ocupado(btn, false);
     err.querySelector('span')!.textContent = r.data.error ?? 'No se pudo iniciar sesión.';
     err.hidden = false;
+    form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
     pw.select();
   });
 </script>

@@ -4,110 +4,308 @@ import Icon from '../components/Icon.astro';
 import Grafico from '../components/Grafico.astro';
 import EstadoBadge from '../components/EstadoBadge.astro';
 import { indicadores } from '../server/services/dashboard';
-import { soles, entero, fechaHora, fechaLarga, mesCorto } from '../lib/format';
+import { soles, entero, fechaLarga, iniciales } from '../lib/format';
 
 const u = Astro.locals.usuario!;
-const d = await indicadores(u);
-const k = d.kpi;
-const variacion = k.ventas_mes_anterior ? (k.ventas_mes - k.ventas_mes_anterior) / k.ventas_mes_anterior : null;
-const diaHoy = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', day: 'numeric' }).format(new Date()));
-const comp = d.comparacion.filter((r) => r.dia <= 31);
+const anioQ = Number(Astro.url.searchParams.get('anio')) || undefined;
+const d = await indicadores(u, anioQ);
+const k = d.kpi as Record<string, any>;
+const n = (x: unknown) => Number(x ?? 0);
+const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : null);
+const delta = (v: number | null) => v == null ? null : { txt: `${v >= 0 ? '+' : ''}${v.toFixed(Math.abs(v) >= 100 ? 0 : 1)}%`, sube: v >= 0 };
+// Con una base chica (menos de 10) el porcentaje exagera: se muestra la diferencia en unidades.
+const deltaCant = (a: number, b: number) => {
+  if (!b && !a) return null;
+  if (b < 10) { const d = a - b; return { txt: `${d >= 0 ? '+' : ''}${d}`, sube: d >= 0 }; }
+  return delta(pct(a, b));
+};
+const mesActual = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', month: 'long' }).format(new Date()).toLowerCase();
 const saludo = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date())); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
-const sinDatos = k.total_ventas === 0;
+const esVendedor = u.rol === 'vendedor';
+
+// Indicadores clave
+const dIngresos = delta(pct(n(k.ingresos_mes), n(k.ingresos_mes_anterior)));
+const totalMod = d.porModalidad.reduce((s, x) => s + n(x.monto), 0);
+const COLORES = ['var(--serie-1)', 'var(--brand-cyan)', 'var(--serie-3)', '#7fd8f0', '#2f5f8f'];
+const segmentos = d.porModalidad.slice(0, 4).map((x, i) => ({ etiqueta: x.etiqueta, pct: totalMod ? (n(x.monto) / totalMod) * 100 : 0, color: COLORES[i] }));
+
+// Gráfico anual
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
+const dAnio = deltaCant(n(k.ventas_anio), n(k.ventas_anio_anterior));
+
+// Origen de referido
+const totalOrigen = d.porOrigen.reduce((s, x) => s + x.ventas, 0);
+const origenes = d.porOrigen.slice(0, 5);
+
+// Tarjetas
+const cobranza = n(k.exigible) ? Math.min(100, (n(k.ingresos) / n(k.exigible)) * 100) : null;
+const dRec = deltaCant(n(k.recuperadas_mes), n(k.recuperadas_mes_anterior));
+const dMes = deltaCant(n(k.ventas_mes), n(k.ventas_mes_anterior));
+
+// Rendimiento de promotores
+const estadoProm = (p: any) => p.estado !== 'activo' ? { t: 'Inactivo', c: 'b-anulada' }
+  : p.ventas_mes > p.ventas_mes_anterior ? { t: 'En alza', c: 'b-validada' }
+  : p.ventas_mes === 0 ? { t: 'Sin ventas', c: 'b-pendiente' }
+  : p.ventas_mes < p.ventas_mes_anterior ? { t: 'A la baja', c: 'b-observada' } : { t: 'Estable', c: 'b-registrada' };
+const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_total) ? Math.min(100, Math.round((n(r.cobrado) / n(r.monto_total)) * 100)) : 0 }));
 ---
 <AppLayout titulo="Dashboard" seccion="dashboard">
-  <div class="page-head">
-    <div>
-      <h1>{saludo}, {u.nombre.split(' ')[0]}</h1>
-      <p>{u.rol === 'vendedor' ? 'Resumen de tus ventas' : 'Resumen de la actividad comercial'} · {fechaLarga(new Date())}</p>
-    </div>
-    <div class="actions">
-      <a class="btn" href="/reportes"><Icon name="bar-chart-3" size="sm" />Reportes</a>
-      <a class="btn btn-primary" href="/ventas/nueva"><Icon name="plus" size="sm" />Registrar venta</a>
-    </div>
-  </div>
+  <div class="dash">
+    <!-- Bienvenida -->
+    <section class="hero c8">
+      <div class="hero-txt">
+        <h1>{saludo}, {u.nombre.split(' ')[0]}</h1>
+        <p>{esVendedor ? 'Así van tus ventas hoy.' : 'Así va la actividad comercial del instituto.'} {fechaLarga(new Date())}.</p>
+        <div class="hero-chips">
+          <span><b>{entero(k.ventas_hoy)}</b> {n(k.ventas_hoy) === 1 ? 'venta' : 'ventas'} hoy</span>
+          <span><b>{entero(k.ventas_mes)}</b> en {mesActual}</span>
+          <span><b>{soles(k.monto_mes)}</b> comprometidos</span>
+        </div>
+        <div class="hero-acc">
+          <a class="btn hero-btn2" href="/ventas">{esVendedor ? 'Ver mis ventas' : 'Ver ventas'}</a>
+          <a class="btn hero-btn2" href="/reportes">Ver reportes</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 260 170" fill="none">
+          <rect x="18" y="112" width="34" height="50" rx="8" fill="#00a6d2" opacity=".35" />
+          <rect x="64" y="88" width="34" height="74" rx="8" fill="#00a6d2" opacity=".55" />
+          <rect x="110" y="62" width="34" height="100" rx="8" fill="#00a6d2" opacity=".75" />
+          <rect x="156" y="36" width="34" height="126" rx="8" fill="#00a6d2" />
+          <path d="M20 104 L80 74 L126 52 L210 14" stroke="#ff8a1f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M190 10 L214 12 L206 34" stroke="#ff8a1f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <img src="/marca/buho.webp" alt="" class="hero-owl" width="120" height="77" />
+      </div>
+    </section>
 
-  {(k.por_validar > 0 || k.observadas > 0 || k.borradores > 0) && (
-    <div class="pendientes">
-      {k.por_validar > 0 && u.rol !== 'vendedor' && <a href="/ventas?estado=pendiente_validacion"><Icon name="list-checks" size="sm" /><b>{k.por_validar}</b> por validar</a>}
-      {k.observadas > 0 && <a href="/ventas?estado=observada"><Icon name="triangle-alert" size="sm" /><b>{k.observadas}</b> observadas</a>}
-      {k.borradores > 0 && <a href="/ventas?estado=borrador"><Icon name="file-text" size="sm" /><b>{k.borradores}</b> borradores por completar</a>}
-      {Number(k.monto_vencido) > 0 && <a href="/pagos?vencidos=1"><Icon name="clock" size="sm" /><b>{soles(k.monto_vencido)}</b> en cuotas vencidas</a>}
-    </div>
-  )}
+    <!-- Indicadores clave -->
+    <section class="panel card c4">
+      <header class="card-head"><h2>Indicadores clave</h2><a href="/pagos?estado=pagado" class="ico-btn" title="Ver pagos" aria-label="Ver pagos"><Icon name="ellipsis-vertical" size="sm" /></a></header>
+      <p class="muted small">Cobrado en {mesActual}</p>
+      <div class="big">{soles(k.ingresos_mes)} {dIngresos && <span class:list={['pill', dIngresos.sube ? 'up' : 'down']} title="Frente al mes anterior">{dIngresos.txt}</span>}</div>
+      <p class="muted small" style="margin-top:2px">{soles(k.ingresos)} cobrado en total</p>
+      <div class="segbar">{segmentos.map((s) => <span style={`width:${Math.max(s.pct, 3)}%;background:${s.color}`} title={`${s.etiqueta}: ${s.pct.toFixed(0)}%`}></span>)}{!segmentos.length && <span style="width:100%;background:var(--fill)"></span>}</div>
+      <ul class="leyenda">{segmentos.map((s) => <li><i style={`background:${s.color}`}></i>{s.etiqueta.toLowerCase().replace(/^./, (c: string) => c.toUpperCase())} <b class="tnum">{s.pct.toFixed(0)}%</b></li>)}</ul>
+      <p class="muted small" style="margin-top:auto">Distribución del monto vendido por modalidad (12 meses).</p>
+    </section>
 
-  <div class="kpis" style="margin-bottom:16px">
-    <a class="kpi" href="/ventas"><div class="kpi-label">Total de ventas</div><div class="kpi-value">{entero(k.total_ventas)}</div><div class="kpi-sub">Registradas y vigentes</div></a>
-    <a class="kpi" href={`/ventas?desde=${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())}`}><div class="kpi-label">Ventas del día</div><div class="kpi-value">{entero(k.ventas_hoy)}</div><div class="kpi-sub">Hoy</div></a>
-    <div class="kpi"><div class="kpi-label">Ventas del mes</div><div class="kpi-value">{entero(k.ventas_mes)}</div>
-      <div class="kpi-sub">{variacion == null ? `${soles(k.monto_mes)} comprometidos` : <span class={variacion >= 0 ? 'trend-up' : 'trend-down'}>{variacion >= 0 ? '▲' : '▼'} {Math.abs(variacion * 100).toFixed(0)}% vs. mes anterior</span>}</div></div>
-    <a class="kpi" href="/alumnos"><div class="kpi-label">Alumnos inscritos</div><div class="kpi-value">{entero(k.alumnos)}</div><div class="kpi-sub">Con al menos una inscripción</div></a>
-    <a class="kpi" href="/pagos?estado=pagado"><div class="kpi-label">Ingresos registrados</div><div class="kpi-value">{soles(k.ingresos)}</div><div class="kpi-sub">{soles(k.ingresos_mes)} este mes</div></a>
-    <a class="kpi" href="/pagos?vencidos=1"><div class="kpi-label">Ventas pendientes de pago</div><div class="kpi-value">{entero(k.ventas_pendientes_pago)}</div><div class="kpi-sub">Con pago inicial o cuotas vencidas</div></a>
-    <div class="kpi"><div class="kpi-label">Promotor con más ventas</div><div class="kpi-value" style="font-size:17px;margin-top:9px">{d.porPromotor[0]?.etiqueta ?? '—'}</div><div class="kpi-sub">{d.porPromotor[0] ? `${d.porPromotor[0].ventas} ventas en 12 meses` : 'Sin ventas'}</div></div>
-    <div class="kpi"><div class="kpi-label">Principal origen de referido</div><div class="kpi-value" style="font-size:17px;margin-top:9px">{d.porOrigen[0]?.etiqueta ?? '—'}</div><div class="kpi-sub">{d.porOrigen[0] ? `${d.porOrigen[0].ventas} ventas en 12 meses` : 'Sin ventas'}</div></div>
-  </div>
+    <!-- Ventas del año -->
+    <section class="panel card c8" data-tour="ventas-anio">
+      <header class="card-head">
+        <div><h2>Ventas del año</h2>
+          <div class="big">{entero(k.ventas_anio)} <small class="muted">ventas</small> {dAnio && <span class:list={['pill', dAnio.sube ? 'up' : 'down']}>{dAnio.txt}</span>} <small class="muted">vs. {d.anio - 1}</small></div>
+        </div>
+        <div class="row">
+          <ul class="leyenda in"><li><i style="background:var(--serie-1)"></i>Normal</li><li><i style="background:var(--brand-cyan)"></i>Recuperada</li></ul>
+          <form method="get" class="anio-form"><select class="input" name="anio" aria-label="Año" onchange="this.form.submit()">{d.anios.map((a) => <option value={a} selected={a === d.anio}>{a}</option>)}</select></form>
+        </div>
+      </header>
+      <Grafico id="g-anio" tipo="bar" apilado leyenda={false} alto="lg" etiquetas={MESES}
+        series={[{ nombre: 'Normal', datos: d.porAnio.map((m) => m.normal), color: '#011c38' }, { nombre: 'Recuperada', datos: d.porAnio.map((m) => m.recuperada), color: '#00a6d2' }]} />
+    </section>
 
-  {sinDatos ? (
-    <section class="panel"><div class="empty" style="padding:64px 16px"><Icon name="bar-chart-3" /><b>Aún no hay ventas registradas</b><p>Los gráficos se generan automáticamente con las ventas que se registren.</p><p style="margin-top:14px"><a class="btn btn-primary" href="/ventas/nueva">Registrar la primera venta</a></p></div></section>
-  ) : (
-  <div class="grid dash">
-    <section class="panel span-2">
-      <header class="panel-head"><h2>Evolución mensual de ventas</h2><span class="muted">Últimos 12 meses</span></header>
-      <div class="panel-body"><Grafico id="g-mensual" tipo="bar" etiquetas={d.mensual.map((m) => mesCorto(m.mes))} series={[{ nombre: 'Ventas', datos: d.mensual.map((m) => m.ventas) }]} /></div>
-    </section>
-    <section class="panel">
-      <header class="panel-head"><h2>Comparación por periodo</h2><span class="muted">Acumulado del mes</span></header>
-      <div class="panel-body"><Grafico id="g-comp" tipo="line" etiquetas={comp.map((c) => String(c.dia))}
-        series={[{ nombre: 'Mes actual', datos: comp.map((c) => (c.dia <= diaHoy ? c.actual : null) as any) }, { nombre: 'Mes anterior', datos: comp.map((c) => c.anterior), tenue: true }]} /></div>
-    </section>
-    <section class="panel">
-      <header class="panel-head"><h2>Ventas por programa</h2></header>
-      <div class="panel-body"><Grafico id="g-prog" tipo="barh" alto="sm" etiquetas={d.porPrograma.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porPrograma.map((x) => x.ventas) }]} /></div>
-    </section>
-    <section class="panel">
-      <header class="panel-head"><h2>Ventas por modalidad</h2></header>
-      <div class="panel-body"><Grafico id="g-mod" tipo="doughnut" alto="sm" etiquetas={d.porModalidad.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porModalidad.map((x) => x.ventas) }]} /></div>
-    </section>
-    <section class="panel">
-      <header class="panel-head"><h2>Origen de referido</h2></header>
-      <div class="panel-body"><Grafico id="g-orig" tipo="doughnut" alto="sm" etiquetas={d.porOrigen.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: d.porOrigen.map((x) => x.ventas) }]} /></div>
-    </section>
-    {u.rol !== 'vendedor' && (
-    <section class="panel span-2">
-      <header class="panel-head"><h2>Ventas por promotor</h2><a class="small" href="/promotores">Ver ranking</a></header>
-      <div class="panel-body"><Grafico id="g-prom" tipo="barh" etiquetas={d.porPromotor.map((x) => x.etiqueta)} series={[{ nombre: 'Monto comprometido', datos: d.porPromotor.map((x) => Number(x.monto)) }]} moneda /></div>
-    </section>
-    )}
-    <section class:list={['panel', u.rol === 'vendedor' ? 'span-2' : '']}>
-      <header class="panel-head"><h2>Últimas ventas</h2><a class="small" href="/ventas">Ver todas</a></header>
-      <ul class="recientes">
-        {d.recientes.map((r) => (
-          <li><a href={`/ventas/${r.id}`}>
-            <span class="tnum n">N.º {r.numero}</span>
-            <span class="who"><b>{r.alumno ?? '—'}</b><small>{r.programa ?? 'Sin programa'} · {fechaHora(r.fecha_registro)}</small></span>
-            <EstadoBadge estado={r.estado} />
-          </a></li>
+    <!-- Origen -->
+    <section class="panel card c4">
+      <header class="card-head"><h2>Origen de las ventas</h2></header>
+      <div class="dona">
+        <Grafico id="g-origen" tipo="doughnut" leyenda={false} alto="sm" etiquetas={origenes.map((x) => x.etiqueta)} series={[{ nombre: 'Ventas', datos: origenes.map((x) => x.ventas) }]} />
+        <div class="dona-centro"><small>Total</small><b>{entero(totalOrigen)}</b></div>
+      </div>
+      <ul class="origenes">
+        {origenes.slice(0, 4).map((o, i) => (
+          <li><i style={`background:${COLORES[i]}`}></i><span>{o.etiqueta.toLowerCase().replace(/^./, (c: string) => c.toUpperCase())}</span><b>{o.ventas}</b><span class="pill neutral">{totalOrigen ? Math.round((o.ventas / totalOrigen) * 100) : 0}%</span></li>
         ))}
+        {!origenes.length && <li class="muted">Aún no hay ventas en los últimos 12 meses.</li>}
       </ul>
     </section>
+
+    <!-- Tarjetas -->
+    <a class="panel card stat c4" href="/alumnos">
+      <div class="stat-head"><h2>Alumnos inscritos</h2><span class="stat-ic t-info"><Icon name="users" /></span></div>
+      <div class="big">{entero(k.alumnos)} <span class="pill up">+{entero(k.alumnos_mes)}</span></div>
+      <p class="muted small">nuevos este mes</p>
+    </a>
+    <a class="panel card stat c4" href="/pagos?vencidos=1">
+      <div class="stat-head"><h2>Cobranza al día</h2><span class="stat-ic t-warn"><Icon name="percent" /></span></div>
+      <div class="big">{cobranza == null ? '—' : `${cobranza.toFixed(1)}%`} {n(k.monto_vencido) > 0 && <span class="pill down">{soles(k.monto_vencido)} vencido</span>}</div>
+      <p class="muted small">de lo que ya debía pagarse</p>
+    </a>
+    <a class="panel card stat c4" href="/ventas?tipo=recuperada">
+      <div class="stat-head"><h2>Ventas recuperadas</h2><span class="stat-ic t-ok"><Icon name="history" /></span></div>
+      <div class="big">{entero(k.recuperadas)} {dRec ? <span class:list={['pill', dRec.sube ? 'up' : 'down']}>{dRec.txt}</span> : <span class="pill neutral">{entero(k.recuperadas_mes)} este mes</span>}</div>
+      <p class="muted small">{soles(k.descuentos)} en descuentos otorgados</p>
+    </a>
+
+    <!-- Promotores / programas -->
+    <section class="panel card c4">
+      <header class="card-head"><h2>{esVendedor ? 'Mis programas' : 'Rendimiento de promotores'}</h2><a href={esVendedor ? '/reportes' : '/promotores'} class="ico-btn" title="Ver todo" aria-label="Ver todo"><Icon name="ellipsis-vertical" size="sm" /></a></header>
+      <ul class="personas">
+        {esVendedor ? d.porPrograma.slice(0, 5).map((p, i) => (
+          <li><span class="avatar sq" style={`background:${COLORES[i % 5]}`}>{p.etiqueta.slice(0, 2)}</span><div><b>{p.etiqueta}</b><small>{soles(p.monto)}</small></div><span class="badge plain b-registrada">{p.ventas} venta{p.ventas === 1 ? '' : 's'}</span></li>
+        )) : d.promotores.map((p: any) => {
+          const e = estadoProm(p);
+          return <li><a href={`/promotores/${p.id}`}><span class="avatar">{iniciales(p.nombre)}</span><div><b>{p.nombre}</b><small>{p.ventas_mes} este mes · {soles(p.monto)} total</small></div><span class={`badge plain ${e.c}`}>{e.t}</span></a></li>;
+        })}
+        {(esVendedor ? !d.porPrograma.length : !d.promotores.length) && <li class="muted">Sin datos todavía.</li>}
+      </ul>
+    </section>
+
+    <!-- Últimas ventas -->
+    <section class="panel card c8 tabla-card">
+      <header class="card-head">
+        <h2>Últimas ventas</h2>
+        <label class="mini-search"><Icon name="search" size="sm" /><input id="t-buscar" placeholder="Buscar…" aria-label="Buscar en últimas ventas" /></label>
+      </header>
+      <div class="table-wrap">
+        <table class="table" id="t-ventas">
+          <thead><tr><th>N.º</th><th>Alumno</th><th class="hide-sm">Programa</th><th class="right">Monto</th><th style="width:170px">Cobrado</th><th>Estado</th></tr></thead>
+          <tbody>
+            {tabla.map((r) => (
+              <tr data-href={`/ventas/${r.id}`} data-texto={`${r.numero} ${r.alumno} ${r.dni} ${r.programa}`.toLowerCase()}>
+                <td class="tnum cell-main">{r.numero}{r.tipo_venta === 'recuperada' && <span class="tag-rec">Rec.</span>}</td>
+                <td><div class="cell-main">{r.alumno}</div><div class="cell-sub tnum">DNI {r.dni}</div></td>
+                <td class="hide-sm">{r.programa ? <span class="chip">{r.programa}</span> : '—'}</td>
+                <td class="right tnum nowrap">{soles(r.monto_total)}</td>
+                <td><div class="avance"><span class="barra"><i style={`width:${r.avance}%;background:${r.avance >= 75 ? 'var(--serie-1)' : r.avance >= 35 ? 'var(--brand-cyan)' : 'var(--serie-3)'}`}></i></span><b class="tnum">{r.avance}%</b></div></td>
+                <td><EstadoBadge estado={r.estado} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!tabla.length && <div class="empty"><Icon name="list" /><b>Aún no hay ventas</b><p>Las ventas registradas aparecerán aquí.</p></div>}
+      </div>
+      <div class="table-foot">
+        <span class="row">Filas por página
+          <select class="input" id="t-por" style="width:72px;height:32px"><option>5</option><option selected>6</option><option>10</option></select>
+        </span>
+        <span id="t-rango"></span>
+        <span class="pager"><button class="btn btn-ghost btn-icon" id="t-ant" aria-label="Anterior"><Icon name="chevron-left" size="sm" /></button><button class="btn btn-ghost btn-icon" id="t-sig" aria-label="Siguiente"><Icon name="chevron-right" size="sm" /></button></span>
+      </div>
+    </section>
   </div>
-  )}
 </AppLayout>
+<script>
+  // Búsqueda y paginación de la tabla de últimas ventas (en el navegador)
+  const filas = [...document.querySelectorAll<HTMLTableRowElement>('#t-ventas tbody tr')];
+  const buscar = document.getElementById('t-buscar') as HTMLInputElement;
+  const por = document.getElementById('t-por') as HTMLSelectElement;
+  const rango = document.getElementById('t-rango')!;
+  let pagina = 0;
+  function pintar() {
+    const q = buscar.value.trim().toLowerCase();
+    const vis = filas.filter((f) => !q || f.dataset.texto!.includes(q));
+    const tam = Number(por.value);
+    const paginas = Math.max(1, Math.ceil(vis.length / tam));
+    pagina = Math.min(pagina, paginas - 1);
+    filas.forEach((f) => (f.hidden = true));
+    vis.slice(pagina * tam, pagina * tam + tam).forEach((f) => (f.hidden = false));
+    rango.textContent = vis.length ? `${pagina * tam + 1}–${Math.min(vis.length, pagina * tam + tam)} de ${vis.length}` : 'Sin resultados';
+    (document.getElementById('t-ant') as HTMLButtonElement).disabled = pagina === 0;
+    (document.getElementById('t-sig') as HTMLButtonElement).disabled = pagina >= paginas - 1;
+  }
+  buscar.addEventListener('input', () => { pagina = 0; pintar(); });
+  por.addEventListener('change', () => { pagina = 0; pintar(); });
+  document.getElementById('t-ant')!.addEventListener('click', () => { pagina--; pintar(); });
+  document.getElementById('t-sig')!.addEventListener('click', () => { pagina++; pintar(); });
+  pintar();
+</script>
 <style>
-  .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .span-2 { grid-column: span 2; }
-  .pendientes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .pendientes a { display: inline-flex; gap: 7px; align-items: center; padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-700); font-size: 13px; }
-  .pendientes a:hover { border-color: var(--navy-600); text-decoration: none; color: var(--navy-800); }
-  .pendientes .icon { color: var(--gold-600); }
-  .recientes { list-style: none; margin: 0; padding: 4px 0; }
-  .recientes a { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; padding: 9px 18px; color: inherit; }
-  .recientes a:hover { background: var(--hover); text-decoration: none; }
-  .recientes .n { font-size: 12.5px; color: var(--ink-500); }
-  .recientes .who { min-width: 0; }
-  .recientes b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .recientes small { color: var(--ink-500); font-size: 12px; }
-  @media (max-width: 1180px) { .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 900px) { .dash { grid-template-columns: 1fr; } .span-2 { grid-column: auto; } }
+  .dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 22px; }
+  .c8 { grid-column: span 8; } .c4 { grid-column: span 4; }
+  .card { padding: 22px 24px; display: flex; flex-direction: column; min-width: 0; color: inherit; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .card-head h2 { font-size: 17px; font-weight: 650; }
+  .ico-btn { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-500); }
+  .ico-btn:hover { background: var(--fill-2); }
+  .big { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 13px; font-weight: 500; letter-spacing: 0; font-family: var(--font); }
+  .pill { display: inline-flex; padding: 2px 8px; border-radius: 6px; font: 600 12px var(--font); letter-spacing: 0; }
+  .pill.up { background: var(--ok-100); color: var(--ok-700); }
+  .pill.down { background: var(--err-100); color: var(--err-700); }
+  .pill.neutral { background: var(--fill-2); color: var(--ink-700); }
+
+  .hero {
+    position: relative; overflow: hidden; border-radius: var(--radius-lg); color: #fff; padding: 30px 32px; display: flex; gap: 20px; min-height: 236px;
+    background: radial-gradient(520px 300px at 100% 120%, rgba(0, 166, 210, .45), transparent 65%), linear-gradient(135deg, #062c55, #011c38 60%);
+  }
+  .hero-txt { position: relative; z-index: 1; display: flex; flex-direction: column; max-width: 470px; }
+  .hero h1 { color: #fff; font-size: 28px; }
+  .hero p { color: rgba(255, 255, 255, .72); margin-top: 8px; font-size: 14.5px; }
+  .hero-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .hero-chips span { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); font-size: 13px; color: rgba(255, 255, 255, .8); }
+  .hero-chips b { color: #fff; }
+  .hero-acc { display: flex; gap: 10px; margin-top: auto; padding-top: 22px; }
+  .hero-btn { background: var(--brand-cyan); color: var(--brand-ink); font-weight: 650; }
+  .hero-btn:hover { background: #2cc0e8; }
+  .hero-btn2 { background: rgba(255, 255, 255, .1); color: #fff; }
+  .hero-btn2:hover { background: rgba(255, 255, 255, .18); }
+  .hero-art { position: absolute; right: 26px; bottom: 18px; width: 300px; height: 196px; }
+  .hero-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero-owl { position: absolute; right: 0; top: -6px; width: 104px; height: auto; background: #fff; border-radius: 18px; padding: 10px 8px; box-shadow: 0 16px 30px -12px rgba(0, 0, 0, .5); transform: rotate(6deg); }
+
+  .segbar { display: flex; gap: 4px; height: 8px; margin: 18px 0 12px; }
+  .segbar span { border-radius: 4px; }
+  .leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-700); }
+  .leyenda li { display: flex; align-items: center; gap: 6px; }
+  .leyenda i { width: 8px; height: 8px; border-radius: 50%; }
+  .leyenda.in { margin-right: 10px; }
+  .anio-form select { height: 38px; width: 96px; border-radius: 10px; }
+  .chart-box.lg { height: 290px; }
+
+  .dona { position: relative; margin: 4px auto 14px; width: 100%; max-width: 240px; }
+  .dona-centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+  .dona-centro small { color: var(--ink-400); font-size: 13px; }
+  .dona-centro b { font-size: 26px; font-weight: 700; color: var(--ink-700); }
+  .origenes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .origenes li { display: grid; grid-template-columns: 10px 1fr auto 52px; gap: 10px; align-items: center; font-size: 13.5px; }
+  .origenes i { width: 9px; height: 9px; border-radius: 50%; }
+  .origenes span:not(.pill) { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .origenes .pill { justify-content: center; }
+
+  .stat { gap: 4px; transition: transform .25s var(--spring), box-shadow .25s; }
+  .stat:hover { text-decoration: none; transform: translateY(-2px); box-shadow: var(--shadow-raise); }
+  .stat-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .tabla-card td:nth-child(2) .cell-main { max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-head h2 { font-size: 16px; font-weight: 650; }
+  .stat-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; }
+
+  .personas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .personas li, .personas a { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; color: inherit; }
+  .personas li:has(a) { padding: 0; display: block; }
+  .personas a:hover { text-decoration: none; }
+  .personas a:hover b { color: var(--accent); }
+  .personas li + li { border-top: 1px solid var(--line); }
+  .personas b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .personas small { display: block; font-size: 12.5px; color: var(--ink-500); }
+  .personas .avatar { width: 40px; height: 40px; }
+  .avatar.sq { border-radius: 12px; font-size: 11px; }
+
+  .tabla-card { padding: 22px 0 0; }
+  .tabla-card .card-head { padding: 0 24px; align-items: center; }
+  .mini-search { position: relative; display: flex; align-items: center; }
+  .mini-search :global(.icon) { position: absolute; left: 11px; color: var(--ink-400); }
+  .mini-search input { height: 38px; width: 220px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px 0 34px; font: inherit; font-size: 13.5px; color: var(--ink-900); }
+  .mini-search input:focus { outline: none; border-color: var(--brand-cyan); box-shadow: var(--focus); }
+  .tabla-card .table th:first-child, .tabla-card .table td:first-child { padding-left: 24px; }
+  .avance { display: flex; align-items: center; gap: 10px; }
+  .barra { flex: 1; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+  .barra i { display: block; height: 100%; border-radius: 3px; }
+  .avance b { font-size: 12.5px; font-weight: 600; width: 36px; text-align: right; }
+  .tabla-card .table-foot { margin-top: auto; }
+  .tabla-card .btn-icon:disabled { opacity: .35; }
+
+  @media (max-width: 1200px) { .c8, .c4 { grid-column: span 12; } .stat.c4 { grid-column: span 4; } }
+  .leyenda b { font-weight: 600; color: var(--ink-900); }
+  @media (max-width: 900px) { .stat.c4 { grid-column: span 12; } .hero-art { display: none; } .dash { gap: 16px; } .mini-search input { width: 150px; } }
+  /* En el celular el saludo no debe ocupar toda la primera pantalla */
+  @media (max-width: 560px) {
+    .hero { min-height: 0; padding: 20px; }
+    .hero h1 { font-size: 22px; }
+    .hero p { font-size: 13.5px; }
+    .hero-chips { margin-top: 12px; }
+    .hero-chips span { padding: 5px 10px; font-size: 12.5px; }
+    .hero-acc { padding-top: 14px; }
+    .hero-acc .btn { height: 34px; }
+  }
 </style>

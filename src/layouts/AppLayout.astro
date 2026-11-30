@@ -1,18 +1,29 @@
 ---
 import '../styles/global.css';
+import Tour from '../components/Tour.astro';
 import Icon from '../components/Icon.astro';
 import { puede, ROL_ETIQUETA } from '../server/auth/permisos';
 import { iniciales } from '../lib/format';
+import { avisos } from '../server/services/dashboard';
 
 interface Props { titulo: string; seccion?: string }
 const { titulo, seccion } = Astro.props;
 const u = Astro.locals.usuario!;
 const path = Astro.url.pathname;
+const av = await avisos(u);
+const listaAvisos = [
+  u.rol !== 'vendedor' && av.por_validar > 0 && { href: '/ventas?estado=pendiente_validacion', icon: 'list-checks', tono: 'info', txt: `${av.por_validar} venta${av.por_validar > 1 ? 's' : ''} por validar` },
+  av.observadas > 0 && { href: '/ventas?estado=observada', icon: 'triangle-alert', tono: 'warn', txt: `${av.observadas} venta${av.observadas > 1 ? 's' : ''} observada${av.observadas > 1 ? 's' : ''}` },
+  av.cuotas_vencidas > 0 && { href: '/pagos?vencidos=1', icon: 'clock', tono: 'err', txt: `${av.cuotas_vencidas} cuota${av.cuotas_vencidas > 1 ? 's' : ''} vencida${av.cuotas_vencidas > 1 ? 's' : ''}` },
+  av.borradores > 0 && { href: '/ventas?estado=borrador', icon: 'file-text', tono: 'mute', txt: `${av.borradores} borrador${av.borradores > 1 ? 'es' : ''} sin completar` },
+].filter(Boolean) as { href: string; icon: string; tono: string; txt: string }[];
 
 const nav = [
-  { grupo: 'Comercial', items: [
+  { grupo: 'Panel', items: [
     { href: '/', label: 'Dashboard', icon: 'layout-dashboard', id: 'dashboard' },
-    { href: '/ventas', label: 'Ventas', icon: 'list', id: 'ventas' },
+  ] },
+  { grupo: 'Comercial', items: [
+    { href: '/ventas', label: u.rol === 'vendedor' ? 'Mis ventas' : 'Ventas', icon: 'list', id: 'ventas' },
     { href: '/alumnos', label: 'Alumnos', icon: 'users', id: 'alumnos' },
     { href: '/pagos', label: 'Pagos', icon: 'wallet', id: 'pagos' },
     { href: '/promotores', label: u.rol === 'vendedor' ? 'Mis resultados' : 'Promotores', icon: 'user-round-check', id: 'promotores' },
@@ -24,7 +35,7 @@ const nav = [
     { href: '/auditoria', label: 'Auditoría', icon: 'history', id: 'auditoria', show: puede(u, 'auditoria.ver') },
   ] },
 ];
-const activo = (id: string, href: string) => seccion === id || (href !== '/' && path.startsWith(href));
+const activo = (id: string, href: string) => seccion === id || (href !== '/' && path.startsWith(href) && path !== '/ventas/nueva');
 ---
 <!doctype html>
 <html lang="es">
@@ -32,57 +43,142 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/marca/icono-32.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/marca/icono-180.png" />
   <title>{titulo} · Sinergia Gestión Comercial</title>
+  <script is:inline>
+    // Tema y menú antes del primer pintado, para evitar parpadeos
+    (function () {
+      try {
+        var t = localStorage.getItem('sinergia-tema');
+        if (t === 'oscuro' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
+        if (localStorage.getItem('sinergia-menu') === 'mini') document.documentElement.dataset.menu = 'mini';
+        if (sessionStorage.getItem('sinergia-entrada') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.setAttribute('data-entrada', ''); sessionStorage.removeItem('sinergia-entrada'); }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
+  <div class="entrada-velo" aria-hidden="true"><img src="/marca/buho.webp" alt="" /></div>
   <div class="app" id="app">
     <aside class="sidebar" aria-label="Navegación principal">
-      <a href="/" class="brand" style="text-decoration:none">
-        <span class="brand-mark">S</span>
-        <span><b>SINERGIA</b><small>Gestión Comercial</small></span>
+      <a href="/" class="brand">
+        <img src="/marca/buho.webp" alt="" width="46" height="29" />
+        <span class="brand-txt"><b>SINERGIA</b><small>Especialización profesional</small></span>
       </a>
       <div class="nav-cta nav">
-        <a href="/ventas/nueva" aria-current={path === '/ventas/nueva' ? 'page' : undefined}><Icon name="file-plus-2" /> Registrar venta</a>
+        <a href="/ventas/nueva" aria-current={path === '/ventas/nueva' ? 'page' : undefined} title="Registrar venta"><Icon name="file-plus-2" /><span class="lbl">Registrar venta</span></a>
       </div>
       <nav class="nav">
         {nav.map((g) => {
           const items = g.items.filter((i: any) => i.show !== false);
           if (!items.length) return null;
           return (<>
-            <div class="nav-label">{g.grupo}</div>
-            {items.map((i) => <a href={i.href} aria-current={activo(i.id, i.href) && path !== '/ventas/nueva' ? 'page' : undefined}><Icon name={i.icon} />{i.label}</a>)}
+            <div class="nav-label"><span class="lbl">{g.grupo}</span></div>
+            {items.map((i) => <a href={i.href} title={i.label} aria-current={activo(i.id, i.href) ? 'page' : undefined}><Icon name={i.icon} /><span class="lbl">{i.label}</span></a>)}
           </>);
         })}
       </nav>
-      <div class="sidebar-foot">
-        <a href="/perfil" class="avatar" title="Mi perfil" style="text-decoration:none">{iniciales(u.nombre)}</a>
-        <a href="/perfil" class="who" style="text-decoration:none"><b>{u.nombre}</b><small>{ROL_ETIQUETA[u.rol]}</small></a>
-        <form method="post" action="/api/auth/logout" id="logout-form">
-          <button type="submit" title="Cerrar sesión" aria-label="Cerrar sesión"><Icon name="log-out" /></button>
-        </form>
-      </div>
     </aside>
+
     <div class="main">
       <header class="topbar">
-        <button type="button" id="nav-toggle" aria-label="Abrir menú" aria-expanded="false"><Icon name="menu" /></button>
-        <b style="letter-spacing:.06em">SINERGIA</b>
+        <button type="button" class="tb-btn" id="nav-toggle" aria-label="Mostrar u ocultar el menú" title="Menú"><Icon name="panel-left" /></button>
+        <form class="tb-search" action="/ventas" method="get" role="search">
+          <Icon name="search" size="sm" />
+          <input name="q" placeholder="Buscar venta, DNI o alumno…" aria-label="Buscar" autocomplete="off" />
+          <kbd>/</kbd>
+        </form>
+        <div class="tb-right">
+          <button type="button" class="tb-btn" id="tour-btn" aria-label="Ver recorrido guiado" title="Recorrido guiado"><Icon name="circle-help" /></button>
+          <button type="button" class="tb-btn" id="tema-toggle" aria-label="Cambiar tema claro u oscuro" title="Tema">
+            <span class="ic-claro"><Icon name="moon" /></span><span class="ic-oscuro"><Icon name="sun" /></span>
+          </button>
+          <div class="tb-menu">
+            <button type="button" class="tb-btn" data-menu="avisos" aria-label="Avisos" aria-expanded="false" title="Avisos">
+              <Icon name="bell" />{listaAvisos.length > 0 && <span class="tb-dot">{listaAvisos.length}</span>}
+            </button>
+            <div class="tb-pop" id="pop-avisos" hidden>
+              <div class="pop-head"><b>Avisos</b><span class="muted small">{listaAvisos.length ? `${listaAvisos.length} pendiente${listaAvisos.length > 1 ? 's' : ''}` : 'Todo al día'}</span></div>
+              {listaAvisos.length ? listaAvisos.map((a) => (
+                <a href={a.href} class="pop-item"><span class={`pop-ic t-${a.tono}`}><Icon name={a.icon} size="sm" /></span>{a.txt}<Icon name="chevron-right" size="sm" /></a>
+              )) : <p class="pop-vacio"><Icon name="circle-check" />No tienes pendientes.</p>}
+            </div>
+          </div>
+          <div class="tb-menu">
+            <button type="button" class="tb-user" data-menu="usuario" aria-label="Menú de usuario" aria-expanded="false">
+              <span class="avatar">{iniciales(u.nombre)}</span>
+              <span class="tb-user-txt"><b>{u.nombre}</b><small>{ROL_ETIQUETA[u.rol]}</small></span>
+              <Icon name="chevron-down" size="sm" />
+            </button>
+            <div class="tb-pop right" id="pop-usuario" hidden>
+              <div class="pop-perfil"><span class="avatar lg">{iniciales(u.nombre)}</span><div><b>{u.nombre}</b><span class="muted small">{u.correo ?? ROL_ETIQUETA[u.rol]}</span></div></div>
+              <a href="/perfil" class="pop-item"><span class="pop-ic t-info"><Icon name="user-round" size="sm" /></span>Mi perfil</a>
+              <a href="/ventas" class="pop-item"><span class="pop-ic t-mute"><Icon name="list" size="sm" /></span>{u.rol === 'vendedor' ? 'Mis ventas' : 'Ventas'}</a>
+              <button type="button" class="pop-item" data-ver-tour><span class="pop-ic t-ok"><Icon name="circle-help" size="sm" /></span>Ver recorrido guiado</button>
+              <form method="post" action="/api/auth/logout"><button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px"><Icon name="log-out" size="sm" />Cerrar sesión</button></form>
+            </div>
+          </div>
+        </div>
       </header>
       <main class="content" id="contenido">
         <slot />
       </main>
+      <footer class="foot">
+        <span>© {new Date().getFullYear()} Instituto Sinergia · Especialización profesional</span>
+        <span><a href="/reportes">Reportes</a><a href="/perfil">Mi perfil</a></span>
+      </footer>
     </div>
   </div>
+  <Tour rol={u.rol} />
   <script>
     import { mostrarToastDiferido } from '../lib/cliente';
     const app = document.getElementById('app')!;
-    const btn = document.getElementById('nav-toggle')!;
-    btn.addEventListener('click', () => { const open = app.classList.toggle('nav-open'); btn.setAttribute('aria-expanded', String(open)); });
+    const raiz = document.documentElement;
+    const movil = () => matchMedia('(max-width: 900px)').matches;
+    document.getElementById('nav-toggle')!.addEventListener('click', () => {
+      if (movil()) { app.classList.toggle('nav-open'); return; }
+      const mini = raiz.dataset.menu !== 'mini';
+      if (mini) raiz.dataset.menu = 'mini'; else delete raiz.dataset.menu;
+      try { localStorage.setItem('sinergia-menu', mini ? 'mini' : 'completo'); } catch {}
+      window.dispatchEvent(new Event('resize'));
+    });
     app.addEventListener('click', (e) => { if (app.classList.contains('nav-open') && !(e.target as HTMLElement).closest('.sidebar, #nav-toggle')) app.classList.remove('nav-open'); });
-    document.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => tr.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('a, button, input, select')) return;
-      if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!;
+    document.getElementById('tema-toggle')!.addEventListener('click', () => {
+      const oscuro = raiz.dataset.tema !== 'oscuro';
+      if (oscuro) raiz.dataset.tema = 'oscuro'; else delete raiz.dataset.tema;
+      try { localStorage.setItem('sinergia-tema', oscuro ? 'oscuro' : 'claro'); } catch {}
+      window.dispatchEvent(new CustomEvent('tema'));
+    });
+    // Menús desplegables
+    const cerrar = () => document.querySelectorAll<HTMLElement>('.tb-pop').forEach((p) => { p.hidden = true; p.previousElementSibling?.setAttribute('aria-expanded', 'false'); });
+    document.querySelectorAll<HTMLButtonElement>('[data-menu]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('pop-' + b.dataset.menu)!;
+      const abrir = pop.hidden; cerrar(); pop.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir));
     }));
+    document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.tb-pop')) cerrar(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') cerrar();
+      const t = e.target as HTMLElement;
+      if (e.key === '/' && !t.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); document.querySelector<HTMLInputElement>('.tb-search input')!.focus(); }
+    });
+    // Filas que abren una ficha: también con teclado (Tab + Enter)
+    document.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => {
+      tr.tabIndex = 0;
+      const abrir = (nueva: boolean) => { if (nueva) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!; };
+      tr.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a, button, input, select')) return;
+        abrir(e.metaKey || e.ctrlKey);
+      });
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === tr) abrir(e.metaKey || e.ctrlKey); });
+    });
+    // En pantallas angostas el texto del buscador se cortaba
+    const busq = document.querySelector<HTMLInputElement>('.tb-search input')!;
+    const ajustarBusqueda = () => (busq.placeholder = movil() ? 'Buscar' : 'Buscar venta, DNI o alumno…');
+    ajustarBusqueda(); addEventListener('resize', ajustarBusqueda);
+    document.querySelectorAll('#tour-btn, [data-ver-tour]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); cerrar(); dispatchEvent(new Event('tour')); }));
+    if (raiz.hasAttribute('data-entrada')) setTimeout(() => raiz.removeAttribute('data-entrada'), 2600);
     mostrarToastDiferido();
   </script>
 </body>

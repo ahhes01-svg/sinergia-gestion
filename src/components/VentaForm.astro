@@ -9,8 +9,10 @@ interface Props {
   inicial?: Record<string, any> | null;
   venta?: { id: number; numero: number; estado: string; fecha_registro: string | Date; registrado_por_nombre?: string } | null;
   siguienteNumero?: number | null;
+  tipo?: 'normal' | 'recuperada';
 }
-const { catalogos: c, promotores, inicial = null, venta = null, siguienteNumero } = Astro.props;
+const { catalogos: c, promotores, inicial = null, venta = null, siguienteNumero, tipo } = Astro.props;
+const tipoInicial = (inicial as any)?.tipoVenta ?? tipo ?? 'normal';
 const u = Astro.locals.usuario!;
 const esVendedor = u.rol === 'vendedor';
 const promotorPropio = esVendedor ? promotores.find((p) => p.id === u.promotorId) : null;
@@ -31,19 +33,31 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   <script type="application/json" id="inicial-data" set:html={JSON.stringify(inicial)} />
 
   <div class="venta-sections">
+    <ol class="stepper" aria-label="Pasos del registro">
+      {[['venta', 'Venta'], ['alumno', 'Alumno'], ['academica', 'Programa'], ['economica', 'Pagos'], ['control', 'Revisar']].map(([k, t], i) => (
+        <li><button type="button" data-paso={k} disabled={i > 0 && esBorrador && !inicial}><span class="dot"><i>{i + 1}</i></span><span class="lbl">{t}</span></button></li>
+      ))}
+    </ol>
     <!-- A. Información de la venta -->
     <section class="panel fsec" id="sec-venta" data-sec="venta">
       <header class="panel-head"><div class="row"><span class="sec-n">A</span><h2>Información de la venta</h2></div><span class="sec-state" aria-live="polite"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-3">
-          <span class="label">N.º de venta</span>
-          <div class="input readonly-box tnum">{venta ? `N.º ${venta.numero}` : siguienteNumero ? `N.º ${siguienteNumero} (al guardar)` : 'Se asigna al guardar'}</div>
+        <div class="c-12 meta-venta">
+          <span><small>N.º de venta</small><b class="tnum">{venta ? `N.º ${venta.numero}` : siguienteNumero ? `N.º ${siguienteNumero}` : 'Al guardar'}</b></span>
+          <span><small>Fecha y hora</small><b class="tnum" id="reloj">{venta ? fechaHora(venta.fecha_registro) : fechaHora(new Date())}</b></span>
+          <span><small>Registrado por</small><b>{venta?.registrado_por_nombre ?? u.nombre}</b></span>
+          {esVendedor && <span><small>Promotor</small><b>{promotorPropio ? `${promotorPropio.nombres} ${promotorPropio.apellidos}` : 'Sin promotor vinculado'}</b></span>}
+          <span><small>DNI promotor</small><b class="tnum" id="promotor-dni">{promotorPropio?.dni ?? '—'}</b></span>
         </div>
-        <div class="field c-4">
-          <span class="label">Fecha y hora de registro</span>
-          <div class="input readonly-box tnum" id="reloj">{venta ? fechaHora(venta.fecha_registro) : fechaHora(new Date())}</div>
+        <div class="field c-4" data-campo="tipoVenta">
+          <span class="label">Tipo de venta <span class="req">*</span></span>
+          <div class="segmented" role="radiogroup" aria-label="Tipo de venta">
+            <label><input type="radio" name="tipoVenta" value="normal" checked={tipoInicial !== 'recuperada'} /><span>Venta normal</span></label>
+            <label><input type="radio" name="tipoVenta" value="recuperada" checked={tipoInicial === 'recuperada'} /><span>Venta recuperada</span></label>
+          </div>
+          <span class="error-msg"></span>
         </div>
-        <div class="field c-5" data-campo="tipoComprobante">
+        <div class="field c-3" data-campo="tipoComprobante">
           <span class="label">Tipo de comprobante <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Tipo de comprobante">
             <label><input type="radio" name="tipoComprobante" value="boleta" /><span>Boleta</span></label>
@@ -51,38 +65,27 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           </div>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-5" data-campo="promotorId">
-          <label for="promotorId">Promotor real <span class="req">*</span></label>
-          {esVendedor ? (
-            <>
-              <input type="hidden" name="promotorId" value={u.promotorId ?? ''} />
-              <div class="input readonly-box">{promotorPropio ? `${promotorPropio.nombres} ${promotorPropio.apellidos}` : 'Sin promotor vinculado'}</div>
-            </>
-          ) : (
+        {esVendedor ? (
+          <input type="hidden" name="promotorId" value={u.promotorId ?? ''} />
+        ) : (
+          <div class="field c-5" data-campo="promotorId">
+            <label for="promotorId">Promotor real <span class="req">*</span></label>
             <select class="input" id="promotorId" name="promotorId">
               <option value="">Selecciona…</option>
               {promotores.map((p) => <option value={p.id}>{p.apellidos}, {p.nombres} · {p.codigo}</option>)}
             </select>
-          )}
-          <span class="error-msg"></span>
-        </div>
-        <div class="field c-3">
-          <span class="label">DNI del promotor</span>
-          <div class="input readonly-box tnum" id="promotor-dni">{promotorPropio?.dni ?? '—'}</div>
-        </div>
-        <div class="field c-4" data-campo="cicloId">
+            <span class="error-msg"></span>
+          </div>
+        )}
+        <div class="field c-5" data-campo="cicloId">
           <label for="cicloId">Código de ciclo <span class="req">*</span></label>
           <select class="input" id="cicloId" name="cicloId"><option value="">Selecciona…</option>{opt(c.ciclos, (x) => `${x.codigo} · ${x.nombre}`).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="origenReferidoId">
+        <div class="field c-4" data-campo="origenReferidoId">
           <label for="origenReferidoId">Origen de referido <span class="req">*</span></label>
           <select class="input" id="origenReferidoId" name="origenReferidoId"><option value="">Selecciona…</option>{opt(c.origenes_referido).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
-        </div>
-        <div class="field c-6">
-          <span class="label">Registrado por</span>
-          <div class="input readonly-box">{venta?.registrado_por_nombre ?? u.nombre}</div>
         </div>
       </div>
     </section>
@@ -91,33 +94,59 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <section class="panel fsec" id="sec-alumno" data-sec="alumno">
       <header class="panel-head"><div class="row"><span class="sec-n">B</span><h2>Datos personales del alumno</h2></div><span class="sec-state"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-4" data-campo="alumno.dni">
+        <div class="field c-2" data-campo="alumno.dni">
           <label for="alumno.dni">DNI del alumno <span class="req">*</span></label>
           <div class="search-input">
             <Icon name="search" />
             <input class="input tnum" id="alumno.dni" name="alumno.dni" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="8 dígitos" />
           </div>
-          <span class="hint" id="dni-hint">Al ingresar el DNI se buscará si el alumno ya está registrado.</span>
+          <span class="hint" id="dni-hint"></span>
           <span class="error-msg"></span>
         </div>
         <input type="hidden" name="alumno.id" />
         <div class="field c-4" data-campo="alumno.apellidos"><label for="alumno.apellidos">Apellidos <span class="req">*</span></label><input class="input upper" id="alumno.apellidos" name="alumno.apellidos" autocomplete="off" /><span class="error-msg"></span></div>
         <div class="field c-4" data-campo="alumno.nombres"><label for="alumno.nombres">Nombres <span class="req">*</span></label><input class="input upper" id="alumno.nombres" name="alumno.nombres" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="alumno.edad"><label for="alumno.edad">Edad</label><div class="input-group"><input class="input tnum" id="alumno.edad" name="alumno.edad" inputmode="numeric" maxlength="3" /><span class="addon">años</span></div><span class="error-msg"></span></div>
         <div class="c-12" id="alumno-existente" hidden>
           <div class="alert alert-info"><Icon name="user-round-check" /><div><b class="ae-nombre"></b><div class="small ae-detalle"></div></div></div>
         </div>
-        <div class="field c-6" data-campo="alumno.correo"><label for="alumno.correo">Correo electrónico</label><input class="input" type="email" id="alumno.correo" name="alumno.correo" autocomplete="off" placeholder="nombre@correo.com" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.celular"><label for="alumno.celular">Número de celular <span class="req">*</span></label><input class="input tnum" id="alumno.celular" name="alumno.celular" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.edad"><label for="alumno.edad">Edad</label><div class="input-group"><input class="input tnum" id="alumno.edad" name="alumno.edad" inputmode="numeric" maxlength="3" /><span class="addon">años</span></div><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.telefonoReferencia"><label for="alumno.telefonoReferencia">Número de referencia</label><input class="input tnum" id="alumno.telefonoReferencia" name="alumno.telefonoReferencia" inputmode="numeric" maxlength="9" /><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="alumno.parentescoReferencia">
-          <label for="alumno.parentescoReferencia">Parentesco o relación</label>
+        <div class="c-12 rec-box" data-rec hidden>
+          <div class="rec-head"><Icon name="history" size="sm" /><b>Datos de recuperación</b><span>· diplomado que quedó pendiente</span></div>
+          <div class="form-grid">
+            <div class="field c-4" data-campo="ventaOrigenId">
+              <label for="ventaOrigenId">Venta anterior del alumno</label>
+              <select class="input" id="ventaOrigenId" name="ventaOrigenId"><option value="">Ingresa el DNI para ver sus ventas</option></select>
+              <span class="hint" id="origen-hint"></span>
+              <span class="error-msg"></span>
+            </div>
+            <div class="field c-4" data-campo="programaAnterior">
+              <label for="programaAnterior">Diplomado anterior</label>
+              <input class="input" id="programaAnterior" name="programaAnterior" placeholder="Si no está en el sistema" />
+              <span class="error-msg"></span>
+            </div>
+            <div class="field c-4" data-campo="motivoRecuperacion">
+              <span class="label">Motivo <span class="req">*</span></span>
+              <div class="segmented" role="radiogroup" aria-label="Motivo de recuperación">
+                <label><input type="radio" name="motivoRecuperacion" value="no_culmino" /><span>No culminó</span></label>
+                <label><input type="radio" name="motivoRecuperacion" value="no_pago" /><span>No pagó</span></label>
+                <label><input type="radio" name="motivoRecuperacion" value="ambos" /><span>Ambos</span></label>
+              </div>
+              <span class="error-msg"></span>
+            </div>
+          </div>
+        </div>
+        <div class="field c-2" data-campo="alumno.celular"><label for="alumno.celular">Celular <span class="req">*</span></label><input class="input tnum" id="alumno.celular" name="alumno.celular" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.correo"><label for="alumno.correo">Correo electrónico</label><input class="input" type="email" id="alumno.correo" name="alumno.correo" autocomplete="off" placeholder="nombre@correo.com" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="alumno.telefonoReferencia"><label for="alumno.telefonoReferencia">Tel. referencia</label><input class="input tnum" id="alumno.telefonoReferencia" name="alumno.telefonoReferencia" inputmode="numeric" maxlength="9" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.parentescoReferencia">
+          <label for="alumno.parentescoReferencia">Parentesco</label>
           <input class="input" id="alumno.parentescoReferencia" name="alumno.parentescoReferencia" list="parentescos" placeholder="Ej. Hermana, Madre, Esposo" />
           <datalist id="parentescos">{['Madre', 'Padre', 'Hermano', 'Hermana', 'Esposo', 'Esposa', 'Hijo', 'Hija', 'Tío', 'Tía', 'Amigo', 'Amiga', 'Compañero de trabajo'].map((p) => <option value={p} />)}</datalist>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="alumno.ciudad"><label for="alumno.ciudad">Ciudad <span class="req">*</span></label><input class="input" id="alumno.ciudad" name="alumno.ciudad" placeholder="Ej. Celendín - Cajamarca" /><span class="error-msg"></span></div>
-        <div class="field c-5" data-campo="alumno.sector">
+        <div class="field c-4" data-campo="alumno.ciudad"><label for="alumno.ciudad">Ciudad <span class="req">*</span></label><input class="input" id="alumno.ciudad" name="alumno.ciudad" placeholder="Ej. Celendín - Cajamarca" /><span class="error-msg"></span></div>
+        <div class="field c-8" data-campo="alumno.direccion"><label for="alumno.direccion">Dirección</label><input class="input" id="alumno.direccion" name="alumno.direccion" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="alumno.sector">
           <span class="label">Sector <span class="req">*</span></span>
           <div class="segmented" role="radiogroup" aria-label="Sector">
             <label><input type="radio" name="alumno.sector" value="publico" /><span>Público</span></label>
@@ -126,13 +155,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           </div>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-4" data-campo="alumno.profesion"><label for="alumno.profesion">Profesión</label><input class="input" id="alumno.profesion" name="alumno.profesion" /><span class="error-msg"></span></div>
+        <div class="field c-5" data-campo="alumno.profesion"><label for="alumno.profesion">Profesión</label><input class="input" id="alumno.profesion" name="alumno.profesion" /><span class="error-msg"></span></div>
         <div class="field c-3" data-campo="alumno.gradoAcademico">
           <label for="alumno.gradoAcademico">Grado académico</label>
           <select class="input" id="alumno.gradoAcademico" name="alumno.gradoAcademico"><option value="">Selecciona…</option>{GRADOS_ACADEMICOS.map((g) => <option value={g}>{g}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-12" data-campo="alumno.direccion"><label for="alumno.direccion">Dirección</label><input class="input" id="alumno.direccion" name="alumno.direccion" /><span class="error-msg"></span></div>
       </div>
     </section>
 
@@ -164,19 +192,18 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="modalidadId">
-          <label for="modalidadId">Modalidad de estudio <span class="req">*</span></label>
+          <label for="modalidadId">Modalidad <span class="req">*</span></label>
           <select class="input" id="modalidadId" name="modalidadId"><option value="">Selecciona…</option>{opt(c.modalidades).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="duracionId">
-          <label for="duracionId">Duración del programa <span class="req">*</span></label>
+          <label for="duracionId">Duración <span class="req">*</span></label>
           <select class="input" id="duracionId" name="duracionId"><option value="">Selecciona…</option>{opt(c.duraciones).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
         <div class="field c-4" data-campo="fechaInicio">
-          <label for="fechaInicio">Fecha de inicio</label>
+          <label for="fechaInicio" title="Se propone la fecha de inicio del ciclo">Fecha de inicio</label>
           <input class="input" type="date" id="fechaInicio" name="fechaInicio" />
-          <span class="hint">Se propone la fecha de inicio del ciclo.</span>
           <span class="error-msg"></span>
         </div>
       </div>
@@ -186,36 +213,38 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <section class="panel fsec" id="sec-economica" data-sec="economica">
       <header class="panel-head"><div class="row"><span class="sec-n">D</span><h2>Información económica y pagos</h2></div><span class="sec-state"></span></header>
       <div class="panel-body form-grid">
-        <div class="field c-6" data-campo="promocionId">
+        <div class="field c-5" data-campo="promocionId">
           <label for="promocionId">Tipo de promoción <span class="req">*</span></label>
           <select class="input" id="promocionId" name="promocionId"><option value="">Selecciona…</option>{opt(c.promociones).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-6" data-campo="seInscribeCon"><label for="seInscribeCon">Se inscribe con</label><input class="input" id="seInscribeCon" name="seInscribeCon" placeholder="Ej. compañera de trabajo, convenio…" /><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="descuento" data-rec hidden><label for="descuento" title="Por recuperación. Los montos ya deben incluirlo.">Descuento <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="descuento" name="descuento" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="seInscribeCon"><label for="seInscribeCon">Se inscribe con</label><input class="input" id="seInscribeCon" name="seInscribeCon" placeholder="Ej. compañera de trabajo, convenio…" /><span class="error-msg"></span></div>
 
         <div class="c-12 subhead"><Icon name="receipt" size="sm" /> Pago inicial</div>
-        <div class="field c-3" data-campo="pagoInicial.conceptoId">
-          <label for="pagoInicial.conceptoId">Concepto de inversión <span class="req">*</span></label>
+        <div class="field c-4" data-campo="pagoInicial.conceptoId">
+          <label for="pagoInicial.conceptoId">Concepto <span class="req">*</span></label>
           <select class="input" id="pagoInicial.conceptoId" name="pagoInicial.conceptoId"><option value="">Selecciona…</option>{opt(c.conceptos_inversion).map((o) => <option value={o.v}>{o.t}</option>)}</select>
           <span class="error-msg"></span>
         </div>
-        <div class="field c-3" data-campo="pagoInicial.monto"><label for="pagoInicial.monto">Monto <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="pagoInicial.monto" name="pagoInicial.monto" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
-        <div class="field c-3" data-campo="pagoInicial.codigoOperacion"><label for="pagoInicial.codigoOperacion">Código de operación</label><input class="input tnum" id="pagoInicial.codigoOperacion" name="pagoInicial.codigoOperacion" autocomplete="off" /><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="pagoInicial.monto"><label for="pagoInicial.monto">Monto <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="pagoInicial.monto" name="pagoInicial.monto" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="pagoInicial.codigoOperacion"><label for="pagoInicial.codigoOperacion">N.º de operación</label><input class="input tnum" id="pagoInicial.codigoOperacion" name="pagoInicial.codigoOperacion" autocomplete="off" /><span class="error-msg"></span></div>
         <div class="field c-3" data-campo="pagoInicial.fechaDeposito"><label for="pagoInicial.fechaDeposito">Fecha de depósito</label><input class="input" type="date" id="pagoInicial.fechaDeposito" name="pagoInicial.fechaDeposito" /><span class="error-msg"></span></div>
 
-        <div class="c-12 subhead" data-cuotas><Icon name="calendar" size="sm" /> Mensualidades <span class="muted small" style="font-weight:400">· se genera el cronograma de cuotas automáticamente</span></div>
-        <div class="field c-4" data-campo="montoMensualidad" data-cuotas><label for="montoMensualidad">Monto de mensualidad <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="montoMensualidad" name="montoMensualidad" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
-        <div class="field c-4" data-campo="fechaPrimerPago" data-cuotas><label for="fechaPrimerPago">Fecha de pago mensual <span class="req">*</span></label><input class="input" type="date" id="fechaPrimerPago" name="fechaPrimerPago" /><span class="hint" id="dia-pago">Primera cuota; las siguientes vencen el mismo día de cada mes.</span><span class="error-msg"></span></div>
-        <div class="field c-4" data-campo="numeroCuotas" data-cuotas><label for="numeroCuotas">N.º de cuotas</label><input class="input tnum" id="numeroCuotas" name="numeroCuotas" inputmode="numeric" maxlength="2" /><span class="hint">Por defecto, los meses de duración.</span><span class="error-msg"></span></div>
-        <div class="field c-12" data-campo="observacionesEconomicas"><label for="observacionesEconomicas">Observaciones del pago</label><textarea class="input" id="observacionesEconomicas" name="observacionesEconomicas" rows="2"></textarea><span class="error-msg"></span></div>
+        <div class="c-12 subhead" data-cuotas><Icon name="calendar" size="sm" /> Mensualidades <span class="muted small" style="font-weight:400">· el cronograma se genera solo</span></div>
+        <div class="field c-3" data-campo="montoMensualidad" data-cuotas><label for="montoMensualidad">Mensualidad <span class="req">*</span></label><div class="input-group"><span class="addon pre">S/</span><input class="input tnum" id="montoMensualidad" name="montoMensualidad" inputmode="decimal" placeholder="0.00" /></div><span class="error-msg"></span></div>
+        <div class="field c-3" data-campo="fechaPrimerPago" data-cuotas><label for="fechaPrimerPago">Primera cuota <span class="req">*</span></label><input class="input" type="date" id="fechaPrimerPago" name="fechaPrimerPago" /><span class="hint" id="dia-pago"></span><span class="error-msg"></span></div>
+        <div class="field c-2" data-campo="numeroCuotas" data-cuotas><label for="numeroCuotas" title="Por defecto, los meses de duración">N.º cuotas</label><input class="input tnum" id="numeroCuotas" name="numeroCuotas" inputmode="numeric" maxlength="2" /><span class="error-msg"></span></div>
+        <div class="field c-4" data-campo="observacionesEconomicas"><label for="observacionesEconomicas">Obs. del pago</label><input class="input" id="observacionesEconomicas" name="observacionesEconomicas" /><span class="error-msg"></span></div>
       </div>
     </section>
 
     <!-- E. Observaciones y control -->
     <section class="panel fsec" id="sec-control" data-sec="control">
-      <header class="panel-head"><div class="row"><span class="sec-n">E</span><h2>Observaciones y control</h2></div></header>
+      <header class="panel-head"><div class="row"><span class="sec-n">E</span><h2>Revisa y confirma</h2></div></header>
       <div class="panel-body form-grid">
-        <div class="field c-12" data-campo="observaciones"><label for="observaciones">Observaciones generales</label><textarea class="input" id="observaciones" name="observaciones" rows="3"></textarea><span class="error-msg"></span></div>
+        <div class="c-12" id="resumen-final"></div>
+        <div class="field c-12" data-campo="observaciones"><label for="observaciones">Observaciones generales</label><textarea class="input" id="observaciones" name="observaciones" rows="2"></textarea><span class="error-msg"></span></div>
         <dl class="dl cols-4 c-12">
           <div><dt>Usuario que registra</dt><dd>{venta?.registrado_por_nombre ?? u.nombre}</dd></div>
           <div><dt>Estado</dt><dd>{venta ? venta.estado.replace('_', ' ') : 'Nuevo registro'}</dd></div>
@@ -224,26 +253,27 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
         </dl>
       </div>
     </section>
+    <div class="step-nav">
+      <button type="button" class="btn btn-ghost" id="paso-atras"><Icon name="chevron-left" size="sm" />Atrás</button>
+      <span class="step-count" id="paso-texto"></span>
+      <button type="button" class="btn btn-primary btn-lg" id="paso-siguiente">Continuar<Icon name="chevron-right" size="sm" /></button>
+      {esBorrador && <button type="button" class="btn btn-primary btn-lg" id="btn-registrar-final" hidden><Icon name="check" size="sm" />Registrar venta</button>}
+    </div>
   </div>
 
   <aside class="venta-aside">
     <div class="panel aside-card">
       <div class="panel-head"><h2>Resumen</h2>{venta && <span class="badge b-{venta.estado}">{venta.estado === 'borrador' ? 'Borrador' : 'Edición'}</span>}</div>
       <div class="panel-body stack" style="gap:14px">
-        <ol class="sec-index">
-          <li><a href="#sec-venta" data-idx="venta">Información de la venta</a></li>
-          <li><a href="#sec-alumno" data-idx="alumno">Datos del alumno</a></li>
-          <li><a href="#sec-academica" data-idx="academica">Información académica</a></li>
-          <li><a href="#sec-economica" data-idx="economica">Económica y pagos</a></li>
-        </ol>
+        <dl class="r-datos" id="r-datos" aria-live="polite"></dl>
         <div class="importes">
           <div class="row between"><span class="muted">Pago inicial</span><b class="tnum" id="r-inicial">S/ 0.00</b></div>
           <div class="row between" data-cuotas><span class="muted" id="r-cuotas-label">Cuotas</span><b class="tnum" id="r-cuotas">S/ 0.00</b></div>
           <div class="row between total"><span>Total del programa</span><b class="tnum" id="r-total">S/ 0.00</b></div>
         </div>
-        <p class="small muted"><span class="req">*</span> Campos obligatorios para registrar. Un borrador solo requiere DNI, apellidos y nombres.</p>
+        <p class="small muted" id="r-ayuda">Puedes guardar un borrador en cualquier paso: solo requiere DNI, apellidos y nombres.</p>
         <div class="stack" style="gap:8px">
-          <button type="button" class="btn btn-primary" id="btn-registrar" style="height:40px"><Icon name="check" />{esBorrador ? 'Registrar venta' : 'Guardar cambios'}</button>
+          {!esBorrador && <button type="button" class="btn btn-primary" id="btn-registrar" style="height:40px"><Icon name="check" />Guardar cambios</button>}
           {esBorrador && <button type="button" class="btn" id="btn-borrador"><Icon name="save" />Guardar como borrador</button>}
           <a class="btn btn-ghost" href={venta ? `/ventas/${venta.id}` : '/ventas'}>Cancelar</a>
         </div>
@@ -255,20 +285,81 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
 <style>
   .venta-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
   .venta-sections { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .venta-layout .fsec:not(.activa) { display: none; }
+  .fsec.activa { animation: paso-in .35s var(--ease); }
+  @keyframes paso-in { from { opacity: 0; transform: translateX(14px); } }
+  .stepper { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+  .stepper li { position: relative; }
+  .stepper li:not(:last-child)::after { content: ''; position: absolute; top: 15px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; border-radius: 1px; background: var(--line-strong); transition: background .3s; }
+  .stepper li.hecho:not(:last-child)::after { background: var(--brand-cyan); }
+  .stepper button { width: 100%; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font: inherit; color: var(--ink-400); }
+  .stepper button:disabled { cursor: default; }
+  .stepper .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 13px; font-weight: 650; transition: all .25s var(--ease); }
+  .stepper .dot i { font-style: normal; }
+  .stepper .lbl { font-size: 13px; font-weight: 500; }
+  .stepper li.hecho .dot { background: var(--brand-cyan); box-shadow: none; color: #fff; }
+  .stepper li.hecho .dot i { display: none; }
+  .stepper li.hecho .dot::before { content: ''; width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .stepper li.error .dot { background: var(--err-500); box-shadow: none; color: #fff; }
+  .stepper li.actual .dot { background: var(--brand-ink); color: #fff; box-shadow: 0 0 0 5px rgba(0, 166, 210, .18); }
+  .stepper li.actual .dot i { display: inline; }
+  .stepper li.actual .dot::before { display: none; }
+  .stepper li.actual .lbl { color: var(--ink-900); font-weight: 650; }
+  .stepper li.hecho .lbl { color: var(--ink-700); }
+  .stepper button:not(:disabled):hover .lbl { color: var(--ink-900); }
+  .step-nav { display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
+  .step-count { flex: 1; text-align: center; font-size: 13px; color: var(--ink-400); }
+  .btn-lg { height: 44px; padding: 0 22px; font-size: 15px; }
+  #resumen-final .dl { background: var(--canvas); border-radius: 14px; padding: 18px 20px; }
+  #resumen-final h3 { font-size: 15px; margin-bottom: 10px; }
   .venta-aside { position: sticky; top: 20px; }
   .fsec { scroll-margin-top: 16px; }
   .sec-n { width: 24px; height: 24px; border-radius: 6px; background: var(--navy-50); color: var(--navy-800); border: 1px solid var(--navy-100); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
   .sec-state { font-size: 12px; color: var(--ink-500); }
+  .sec-state.err { color: var(--warn-700); }
+  /* Aviso fijo de la sección: qué falta y un atajo a cada campo */
+  :global(.sec-alerta) { margin: 0 20px; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--err-100); color: var(--err-700); font-size: 13px; }
+  :global(.sec-alerta[hidden]) { display: none; }
+  :global(.sec-alerta b) { font-weight: 600; }
+  :global(.sec-alerta ul) { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+  :global(.sec-alerta button) { border: 0; background: rgba(255, 255, 255, .7); color: inherit; font: inherit; font-size: 12.5px; font-weight: 550; padding: 2px 9px; border-radius: 999px; cursor: pointer; }
+  :global(.sec-alerta button:hover) { background: #fff; text-decoration: underline; }
+  :global(:root[data-tema='oscuro'] .sec-alerta button) { background: rgba(255, 255, 255, .08); }
+  :global(.r-datos) { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  :global(.r-datos:empty) { display: none; }
+  :global(.r-datos div) { display: flex; flex-direction: column; min-width: 0; }
+  :global(.r-datos dt) { font-size: 12px; color: var(--ink-400); }
+  :global(.r-datos dd) { margin: 0; font-weight: 550; color: var(--ink-900); overflow-wrap: anywhere; }
   .sec-state.ok { color: var(--ok-700); }
-  .sec-state.err { color: var(--err-700); }
+  /* Formulario compacto */
+  .venta-sections .panel-body.form-grid { gap: 12px; padding: 16px 20px 20px; }
+  .venta-sections .panel-head { padding: 14px 20px; }
+  .venta-sections .field { gap: 4px; }
+  .venta-sections .field > label, .venta-sections .field .label { font-size: 12px; font-weight: 550; color: var(--ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .venta-sections .input, .venta-sections select.input { height: 36px; font-size: 14px; padding: 0 10px; }
+  .venta-sections textarea.input { height: auto; padding: 8px 10px; }
+  .venta-sections .input-group .addon { height: 36px; font-size: 13px; padding: 0 9px; }
+  .venta-sections .segmented { align-self: stretch; display: flex; }
+  .venta-sections .segmented label { flex: 1; }
+  .venta-sections .segmented span { height: 32px; padding: 0 10px; font-size: 13px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .venta-sections .hint:empty { display: none; }
+  .venta-sections .search-input .input { padding-left: 32px; }
+  .meta-venta { display: flex; flex-wrap: wrap; gap: 6px 0; background: var(--canvas); border-radius: 10px; padding: 8px 4px; }
+  .meta-venta span { display: flex; flex-direction: column; padding: 0 14px; border-left: 1px solid var(--line); min-width: 0; }
+  .meta-venta span:first-child { border-left: 0; }
+  .meta-venta small { font-size: 11px; color: var(--ink-400); }
+  .meta-venta b { font-size: 13px; font-weight: 600; color: var(--ink-900); white-space: nowrap; }
+  .form-grid [data-rec][hidden] + [data-campo=seInscribeCon] { grid-column: span 7; }
+  .venta-sections .alert { padding: 9px 12px; font-size: 13px; }
   .readonly-box { display: flex; align-items: center; background: var(--canvas); color: var(--ink-700); border-color: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .upper { text-transform: uppercase; }
-  .subhead { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-500); padding-top: 6px; border-top: 1px dashed var(--line); margin-top: 2px; padding-top: 14px; }
-  .cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .subhead { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink-900); letter-spacing: -.01em; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 12px; }
+  .subhead .icon { color: var(--accent); }
+  .cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
   .curso { position: relative; display: block; cursor: pointer; }
   .curso input { position: absolute; opacity: 0; }
-  .curso span { display: flex; flex-direction: column; padding: 9px 12px 9px 36px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); transition: border-color .15s, background .15s; position: relative; }
-  .curso span::before { content: ''; position: absolute; left: 12px; top: 12px; width: 14px; height: 14px; border: 1.5px solid var(--ink-300); border-radius: 3px; background: #fff; transition: all .15s; }
+  .curso span { display: flex; flex-direction: column; padding: 6px 10px 6px 32px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); transition: border-color .15s, background .15s; position: relative; }
+  .curso span::before { content: ''; position: absolute; left: 10px; top: 9px; width: 14px; height: 14px; border: 1.5px solid var(--ink-300); border-radius: 3px; background: #fff; transition: all .15s; }
   .curso input:checked + span { border-color: var(--navy-600); background: var(--navy-50); }
   .curso input:checked + span::before { background: var(--navy-800) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat; border-color: var(--navy-800); }
   .curso input:focus-visible + span { box-shadow: var(--focus); }
@@ -285,12 +376,19 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .importes { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--canvas); border-radius: var(--radius-sm); font-size: 13px; }
   .importes .total { border-top: 1px solid var(--line-strong); padding-top: 8px; font-weight: 650; font-size: 14px; }
   .importes .total b { color: var(--navy-800); font-size: 16px; }
-  [data-cuotas][hidden] { display: none !important; }
+  [data-cuotas][hidden], [data-rec][hidden] { display: none !important; }
+  .rec-box { background: rgba(0, 166, 210, .07); border-radius: 12px; padding: 10px 14px 14px; }
+  .rec-box .form-grid { gap: 12px; }
+  .rec-head { display: flex; gap: 7px; align-items: center; margin-bottom: 8px; }
+  .rec-head :global(.icon) { color: var(--brand-cyan-ink); }
+  .rec-head b { font-size: 13px; font-weight: 600; }
+  .rec-head span { font-size: 12.5px; color: var(--ink-400); }
   @media (max-width: 1100px) {
     .venta-layout { grid-template-columns: 1fr; }
     .venta-aside { position: sticky; bottom: 0; top: auto; z-index: 20; }
     .aside-card { box-shadow: 0 -6px 20px -10px rgba(15,42,71,.3); }
-    .aside-card .panel-head, .sec-index, .aside-card p { display: none; }
+    .aside-card .panel-head, .aside-card p, .aside-card .r-datos { display: none; }
+    .stepper .lbl { font-size: 11.5px; }
     .aside-card .panel-body { padding: 12px; display: grid !important; grid-template-columns: 1fr auto; align-items: center; }
     .aside-card .importes { padding: 0; background: none; }
     .aside-card .importes > div:not(.total) { display: none; }
@@ -306,7 +404,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
 
 <script>
   import { ventaSchema, borradorSchema } from '../server/validation/venta';
-  import { api, confirmar, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
+  import { api, confirmar, elegir, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
 
   const form = document.getElementById('venta-form') as HTMLFormElement;
   const cat = JSON.parse(document.getElementById('cat-data')!.textContent!);
@@ -400,7 +498,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   $('montoMensualidad').addEventListener('input', () => { ($('pagoInicial.monto') as HTMLInputElement).placeholder = $('montoMensualidad').value || '0.00'; });
   $('fechaPrimerPago').addEventListener('change', () => {
     const v = $('fechaPrimerPago').value;
-    document.getElementById('dia-pago')!.textContent = v ? `Vence el día ${Number(v.slice(8))} de cada mes, desde ${new Date(v + 'T12:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Primera cuota; las siguientes vencen el mismo día de cada mes.';
+    document.getElementById('dia-pago')!.textContent = v ? `Vence el día ${Number(v.slice(8))} de cada mes, desde ${new Date(v + 'T12:00').toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
   });
   const selPromotor = form.querySelector<HTMLSelectElement>('select[name=promotorId]');
   selPromotor?.addEventListener('change', () => {
@@ -421,24 +519,48 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const hint = document.getElementById('dni-hint')!;
     hint.textContent = 'Buscando…';
     const r = await api(`/api/alumnos/dni/${dni}`);
-    hint.textContent = 'Al ingresar el DNI se buscará si el alumno ya está registrado.';
-    if (!r.ok || !r.data.alumno) { box.hidden = true; $('alumno.id').value = ''; return; }
+    hint.textContent = '';
+    if (!r.ok || !r.data.alumno) { box.hidden = true; $('alumno.id').value = ''; pintarHistorial([]); return; }
     const a = r.data.alumno;
+    pintarHistorial(a.historial ?? []);
     box.hidden = false;
     box.querySelector('.ae-nombre')!.textContent = `Alumno ya registrado: ${a.apellidos}, ${a.nombres}`;
     box.querySelector('.ae-detalle')!.textContent = `${a.ventas} inscripción(es) previa(s). Se completaron sus datos; si corriges alguno, se actualizará su ficha con registro en el historial.`;
     escribir({ alumno: { id: a.id, apellidos: a.apellidos, nombres: a.nombres, correo: a.correo, celular: a.celular, telefonoReferencia: a.telefono_referencia, parentescoReferencia: a.parentesco_referencia, ciudad: a.ciudad, sector: a.sector, profesion: a.profesion, gradoAcademico: a.grado_academico, edad: a.edad, direccion: a.direccion } });
     validarEnVivo();
   }
+  // ------------------------------------------------ venta recuperada
+  const selOrigen = $<HTMLSelectElement>('ventaOrigenId');
+  const ESTADO_TXT: Record<string, string> = { registrada: 'registrada', pendiente_validacion: 'por validar', validada: 'validada', observada: 'observada', anulada: 'anulada' };
+  function pintarHistorial(lista: any[], valor = selOrigen.value) {
+    const hint = document.getElementById('origen-hint')!;
+    selOrigen.innerHTML = '';
+    selOrigen.add(new Option(lista.length ? 'Selecciona la venta…' : 'Sin ventas anteriores en el sistema', ''));
+    for (const h of lista.filter((h) => String(h.id) !== ventaId)) {
+      const vencidas = h.cuotas_vencidas ? ` · ${h.cuotas_vencidas} cuota(s) vencida(s)` : '';
+      selOrigen.add(new Option(`N.º ${h.numero} · ${h.programa ?? 'Sin programa'} · ${ESTADO_TXT[h.estado] ?? h.estado}${vencidas}`, String(h.id)));
+    }
+    selOrigen.value = [...selOrigen.options].some((o) => o.value === String(valor ?? '')) ? String(valor ?? '') : '';
+    hint.textContent = lista.length ? '' : 'Sin ventas previas: escribe el diplomado.';
+  }
+  function aplicarTipo() {
+    const rec = form.querySelector<HTMLInputElement>('[name=tipoVenta]:checked')?.value === 'recuperada';
+    form.querySelectorAll<HTMLElement>('[data-rec]').forEach((el) => (el.hidden = !rec));
+    form.dataset.tipo = rec ? 'recuperada' : 'normal';
+  }
+  form.querySelectorAll('[name=tipoVenta]').forEach((r) => r.addEventListener('change', () => { aplicarTipo(); if (tocado) validarEnVivo(); }));
+  aplicarTipo();
+  if (inicial?.alumno?.dni) api(`/api/alumnos/dni/${inicial.alumno.dni}`).then((r) => { if (r.ok && r.data.alumno) pintarHistorial(r.data.alumno.historial ?? [], inicial.ventaOrigenId); });
+
   $('alumno.dni').addEventListener('input', () => { if ($('alumno.dni').value.length === 8) buscarDni(); });
   $('alumno.dni').addEventListener('blur', buscarDni);
 
   // ------------------------------------------------ validación
   const SECCIONES: Record<string, string[]> = {
-    venta: ['tipoComprobante', 'promotorId', 'cicloId', 'origenReferidoId'],
-    alumno: ['alumno.'],
+    venta: ['tipoVenta', 'tipoComprobante', 'promotorId', 'cicloId', 'origenReferidoId'],
+    alumno: ['alumno.', 'ventaOrigenId', 'programaAnterior', 'motivoRecuperacion'],
     academica: ['programaId', 'certificacionId', 'cursoIds', 'modalidadId', 'duracionId', 'fechaInicio'],
-    economica: ['promocionId', 'pagoInicial.', 'montoMensualidad', 'fechaPrimerPago', 'numeroCuotas', 'seInscribeCon', 'observacionesEconomicas'],
+    economica: ['descuento', 'promocionId', 'pagoInicial.', 'montoMensualidad', 'fechaPrimerPago', 'numeroCuotas', 'seInscribeCon', 'observacionesEconomicas'],
   };
   const seccionDe = (campo: string) => Object.entries(SECCIONES).find(([, ps]) => ps.some((p) => (p.endsWith('.') ? campo.startsWith(p) : campo === p)))?.[0];
 
@@ -447,6 +569,13 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const r = (modo === 'registrar' ? ventaSchema : borradorSchema).safeParse(d);
     const errs: Record<string, string> = {};
     if (!r.success) for (const i of r.error.issues) { const k = i.path.join('.'); errs[k] ??= i.message; }
+    // Reglas de la venta recuperada: se evalúan aparte para que cada paso las valide aunque otros pasos sigan incompletos
+    if (modo === 'registrar' && d.tipoVenta === 'recuperada') {
+      if (!d.motivoRecuperacion) errs.motivoRecuperacion ??= 'Indica por qué se recupera al alumno.';
+      if (!d.ventaOrigenId && !String(d.programaAnterior ?? '').trim()) errs.programaAnterior ??= 'Selecciona la venta anterior o escribe el diplomado que dejó.';
+      if (d.descuento === '' || d.descuento == null) errs.descuento ??= 'Indica el descuento otorgado.';
+    }
+    if (modo === 'registrar' && d.tipoVenta !== 'recuperada') { delete errs.motivoRecuperacion; delete errs.programaAnterior; delete errs.descuento; delete errs.ventaOrigenId; }
     if (modo === 'registrar' && generaCuotas()) {
       if (!d.montoMensualidad) errs.montoMensualidad ??= 'Ingresa el monto de la mensualidad.';
       if (!d.fechaPrimerPago) errs.fechaPrimerPago ??= 'Indica la fecha del primer pago mensual.';
@@ -460,30 +589,173 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       const n = Object.keys(errs).filter((k) => seccionDe(k) === s).length;
       const st = form.querySelector(`[data-sec=${s}] .sec-state`)!;
       st.className = 'sec-state ' + (n ? 'err' : 'ok');
-      st.textContent = n ? `${n} campo${n > 1 ? 's' : ''} por completar` : 'Completo';
+      st.textContent = n ? `Faltan ${n} dato${n > 1 ? 's' : ''}` : 'Completo';
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('ok', !conError.has(s));
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('err', conError.has(s) && tocado);
     }
+    if (typeof pintarStepper === 'function' && form.querySelector('.stepper')) try { pintarStepper(); } catch {}
   }
+
+  // Aviso fijo dentro de la sección (en vez de un mensaje flotante que desaparece y tapa los botones)
+  const etiquetaDe = (campo: string) => {
+    const el = form.querySelector(`[data-campo="${campo}"]`);
+    const t = el?.querySelector('label, .label')?.childNodes[0]?.textContent ?? campo;
+    return t.replace('*', '').trim();
+  };
+  function pintarAlerta(sec: string | undefined, errs: Record<string, string>) {
+    form.querySelectorAll<HTMLElement>('.sec-alerta').forEach((a) => {
+      const propios = Object.keys(errs).filter((k) => seccionDe(k) === a.dataset.sec);
+      if (!tocado || a.dataset.sec !== sec || !propios.length) { a.hidden = true; return; }
+      a.hidden = false;
+      a.innerHTML = `<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><div><b>${propios.length === 1 ? 'Falta completar 1 dato' : `Faltan completar ${propios.length} datos`}</b><ul>${propios.map((k) => `<li><button type="button" data-ir="${k}">${etiquetaDe(k)}</button></li>`).join('')}</ul></div>`;
+    });
+  }
+  form.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ir]');
+    if (!b) return;
+    const campo = form.querySelector(`[data-campo="${b.dataset.ir}"]`);
+    const el = campo?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea');
+    campo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  });
+
+  // Resumen lateral: muestra lo que ya se ingresó para confirmar sin volver atrás
+  function resumenLateral() {
+    const d = leer();
+    const opcion = (n: string) => { const el = form.querySelector<HTMLSelectElement>(`select[name="${n}"]`); return el?.value ? el.selectedOptions[0].text : ''; };
+    const alumno = [d.alumno?.apellidos, d.alumno?.nombres].filter(Boolean).join(', ').toUpperCase();
+    const filas: [string, string][] = [
+      ['Alumno', alumno ? `${alumno}${d.alumno?.dni ? ' · DNI ' + d.alumno.dni : ''}` : ''],
+      ['Promotor', selPromotor ? opcion('promotorId').split(' · ')[0] : ''],
+      ['Programa', opcion('programaId')],
+      ['Modalidad', [opcion('modalidadId'), opcion('duracionId')].filter(Boolean).join(' · ')],
+    ];
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    document.getElementById('r-datos')!.innerHTML = filas.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+  form.addEventListener('input', resumenLateral);
+  form.addEventListener('change', resumenLateral);
 
   function validarEnVivo() {
     const errs = erroresCliente('registrar');
     estadoSecciones(errs);
-    if (tocado) pintarErrores(form, errs);
+    // Solo se marcan los campos del paso visible; los demás se revisan al llegar a ellos
+    const actual = (form.querySelector('.fsec.activa') as HTMLElement | null)?.dataset.sec;
+    if (tocado) pintarErrores(form, Object.fromEntries(Object.entries(errs).filter(([k]) => !actual || seccionDe(k) === actual)));
+    pintarAlerta(actual, errs);
   }
   form.addEventListener('input', () => { if (tocado) validarEnVivo(); else estadoSecciones(erroresCliente('registrar')); });
   form.addEventListener('change', () => (tocado ? validarEnVivo() : estadoSecciones(erroresCliente('registrar'))));
 
+
+  // ------------------------------------------------ pasos
+  const PASOS = ['venta', 'alumno', 'academica', 'economica', 'control'];
+  const NOMBRES = ['Información de la venta', 'Datos del alumno', 'Programa y cursos', 'Pagos', 'Revisión'];
+  const editando = form.dataset.borrador !== 'true' || !!inicial;
+  let paso = 0;
+  let alcanzado = editando ? PASOS.length - 1 : 0;
+  const btnAtras = document.getElementById('paso-atras') as HTMLButtonElement;
+  const btnSig = document.getElementById('paso-siguiente') as HTMLButtonElement;
+  const btnFinal = document.getElementById('btn-registrar-final') as HTMLButtonElement | null;
+  const erroresDe = (p: string) => Object.fromEntries(Object.entries(erroresCliente('registrar')).filter(([k]) => seccionDe(k) === p));
+
+  function pintarStepper() {
+    const errs = erroresCliente('registrar');
+    form.querySelectorAll<HTMLLIElement>('.stepper li').forEach((li, i) => {
+      const p = PASOS[i];
+      const n = Object.keys(errs).filter((k) => seccionDe(k) === p).length;
+      li.classList.toggle('actual', i === paso);
+      li.classList.toggle('hecho', i !== paso && i <= alcanzado && n === 0 && p !== 'control');
+      li.classList.toggle('error', i !== paso && i < alcanzado && n > 0 && tocado);
+      (li.querySelector('button') as HTMLButtonElement).disabled = i > alcanzado;
+    });
+  }
+  function irA(i: number, sinValidar = false) {
+    paso = Math.max(0, Math.min(PASOS.length - 1, i));
+    alcanzado = Math.max(alcanzado, paso);
+    form.querySelectorAll<HTMLElement>('.fsec').forEach((sec) => sec.classList.toggle('activa', sec.dataset.sec === PASOS[paso]));
+    btnAtras.style.visibility = paso === 0 ? 'hidden' : 'visible';
+    const ultimo = paso === PASOS.length - 1;
+    btnSig.hidden = ultimo;
+    if (btnFinal) btnFinal.hidden = !ultimo;
+    document.getElementById('paso-texto')!.textContent = `Paso ${paso + 1} de ${PASOS.length} · ${NOMBRES[paso]}`;
+    if (PASOS[paso] === 'control') document.getElementById('resumen-final')!.innerHTML = resumenHtml(leer()).replace('<p class="muted" style="margin-bottom:12px">Revisa los datos principales antes de guardar.</p>', '<h3>Resumen de la venta</h3>');
+    pintarStepper();
+    if (!sinValidar) pintarErrores(form, null);
+    pintarAlerta(sinValidar ? PASOS[paso] : undefined, sinValidar ? erroresCliente('registrar') : {});
+    form.closest('main')?.scrollTo?.({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const primero = form.querySelector<HTMLElement>(`.fsec.activa :is(input:not([type=hidden]):not([type=radio]), select, textarea)`);
+    if (!sinValidar && !editando) setTimeout(() => primero?.focus({ preventScroll: true }), 250);
+  }
+  btnSig.addEventListener('click', () => {
+    const errs = erroresDe(PASOS[paso]);
+    if (Object.keys(errs).length) {
+      tocado = true;
+      const primero = pintarErrores(form, errs);
+      pintarAlerta(PASOS[paso], errs);
+      primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (primero as HTMLElement)?.focus?.({ preventScroll: true });
+      return;
+    }
+    irA(paso + 1);
+  });
+  btnAtras.addEventListener('click', () => irA(paso - 1));
+  form.querySelectorAll<HTMLButtonElement>('.stepper button').forEach((b, i) => b.addEventListener('click', () => irA(i)));
+  // Enter avanza de paso en lugar de enviar
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && PASOS[paso] !== 'control') { e.preventDefault(); btnSig.click(); }
+  });
+
   // ------------------------------------------------ guardar
   let cambios = false;
   form.addEventListener('input', () => (cambios = true), { once: true });
-  window.addEventListener('beforeunload', (e) => { if (cambios) e.preventDefault(); });
+  // Cerrar o recargar la pestaña: el navegador solo permite su aviso propio
+  window.addEventListener('beforeunload', (e) => { if (cambios && !saliendo) e.preventDefault(); });
+  // Dentro del sistema (menú, enlaces, búsqueda, cerrar sesión): aviso con el estilo de Sinergia
+  let saliendo = false;
+  async function avisoSalida(continuar: () => void, destino?: string) {
+    const puedeBorrador = !!document.getElementById('btn-borrador');
+    const r = await elegir({
+      titulo: 'Tienes una venta sin guardar',
+      mensaje: puedeBorrador
+        ? 'Si sales ahora se perderán los datos que ingresaste. Puedes guardarla como borrador y terminarla después.'
+        : 'Si sales ahora se perderán los cambios que hiciste en esta venta.',
+      icono: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>',
+      opciones: [
+        { valor: 'salir', texto: 'Salir sin guardar', estilo: 'ghost' },
+        { valor: 'seguir', texto: 'Seguir editando', estilo: puedeBorrador ? '' : 'primary' },
+        ...(puedeBorrador ? [{ valor: 'borrador', texto: 'Guardar borrador', estilo: 'primary' as const }] : []),
+      ],
+    });
+    if (r === 'salir') { saliendo = true; continuar(); }
+    else if (r === 'borrador') guardar('borrador', document.getElementById('btn-borrador') as HTMLButtonElement, destino);
+  }
+  document.addEventListener('click', (e) => {
+    if (!cambios || saliendo || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download') || form.contains(a) && !a.matches('.venta-aside a')) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
+    e.preventDefault();
+    avisoSalida(() => (location.href = url.href), url.pathname + url.search);
+  }, true);
+  document.addEventListener('submit', (e) => {
+    const f = e.target as HTMLFormElement;
+    if (!cambios || saliendo || f === form || f.method === 'dialog') return;
+    e.preventDefault();
+    avisoSalida(() => f.submit());
+  }, true);
 
   function texto(sel: string) { const el = $(sel) as unknown as HTMLSelectElement; return el?.selectedOptions?.[0]?.text ?? ''; }
   function resumenHtml(d: any) {
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const cursos = [...form.querySelectorAll<HTMLInputElement>('[name=cursoIds]:checked')].map((c) => (c.closest('.curso') as HTMLElement).querySelector('b')!.textContent).join(' · ');
+    const rec = d.tipoVenta === 'recuperada';
+    const motivos: Record<string, string> = { no_culmino: 'No culminó', no_pago: 'No pagó sus cuotas', ambos: 'No culminó ni pagó' };
     const filas: [string, string][] = [
+      ['Tipo de venta', rec ? 'Venta recuperada' : 'Venta normal'],
+      ...(rec ? [['Recupera', `${d.ventaOrigenId ? texto('ventaOrigenId').split(' · ').slice(0, 2).join(' · ') : d.programaAnterior} · ${motivos[d.motivoRecuperacion] ?? ''}`], ['Descuento otorgado', `S/ ${Number(d.descuento || 0).toFixed(2)}`]] as [string, string][] : []),
       ['Alumno', `${d.alumno.apellidos?.toUpperCase()}, ${d.alumno.nombres?.toUpperCase()} · DNI ${d.alumno.dni}`],
       ['Programa', texto('programaId')], ['Cursos', cursos || '—'], ['Modalidad', `${texto('modalidadId')} · ${texto('duracionId')}`],
       ['Promotor', selPromotor ? texto('promotorId') : document.querySelector('[name=promotorId] + .readonly-box')?.textContent ?? ''],
@@ -493,10 +765,12 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     return `<p class="muted" style="margin-bottom:12px">Revisa los datos principales antes de guardar.</p><dl class="dl cols-2">${filas.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
   }
 
-  async function guardar(modo: 'registrar' | 'borrador', btn: HTMLButtonElement) {
+  async function guardar(modo: 'registrar' | 'borrador', btn: HTMLButtonElement, destino?: string) {
     tocado = true;
     const errs = erroresCliente(modo);
     if (Object.keys(errs).length) {
+      const pasoErr = PASOS.findIndex((p) => Object.keys(errs).some((k) => seccionDe(k) === p));
+      if (pasoErr >= 0 && pasoErr !== paso) irA(pasoErr, true);
       const primero = pintarErrores(form, errs);
       estadoSecciones(erroresCliente('registrar'));
       toast(modo === 'borrador' ? 'Para guardar un borrador completa DNI, apellidos y nombres del alumno.' : `Faltan ${Object.keys(errs).length} dato(s) obligatorios o hay datos con formato inválido.`, 'error');
@@ -505,7 +779,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       return;
     }
     const d = leer();
-    if (modo === 'registrar') {
+    if (modo === 'registrar' && PASOS[paso] !== 'control') {
       const ok = await confirmar({ titulo: form.dataset.borrador === 'true' ? 'Confirmar registro de venta' : 'Guardar cambios de la venta', html: resumenHtml(d), confirmar: form.dataset.borrador === 'true' ? 'Registrar venta' : 'Guardar cambios' });
       if (ok === null) return;
     }
@@ -513,6 +787,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     const r = await api(ventaId ? `/api/ventas/${ventaId}` : '/api/ventas', { method: ventaId ? 'PUT' : 'POST', body: { modo, datos: d } });
     ocupado(btn, false);
     if (!r.ok) {
+      const pasoErr = PASOS.findIndex((p) => Object.keys(r.data.detalles ?? {}).some((k) => seccionDe(k) === p));
+      if (pasoErr >= 0) irA(pasoErr, true);
       const primero = pintarErrores(form, r.data.detalles);
       toast(r.data.error ?? 'No se pudo guardar la venta.', 'error');
       primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -520,9 +796,11 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     }
     cambios = false;
     toastDiferido(modo === 'borrador' ? `Borrador N.º ${r.data.numero} guardado.` : `Venta N.º ${r.data.numero} ${ventaId ? 'actualizada' : 'registrada'} correctamente.`);
-    location.href = `/ventas/${r.data.id}`;
+    saliendo = true;
+    location.href = destino ?? `/ventas/${r.data.id}`;
   }
-  document.getElementById('btn-registrar')!.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
+  document.getElementById('btn-registrar')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
+  document.getElementById('btn-registrar-final')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
   document.getElementById('btn-borrador')?.addEventListener('click', (e) => guardar('borrador', e.currentTarget as HTMLButtonElement));
 
   // Reloj de registro (solo nuevas)
@@ -533,7 +811,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   }
 
   // ------------------------------------------------ inicio
-  if (inicial) { escribir(inicial); if (inicial.alumno?.dni) ultimoDni = inicial.alumno.dni; }
+  if (inicial) { escribir(inicial); aplicarTipo(); if (inicial.alumno?.dni) ultimoDni = inicial.alumno.dni; }
   else {
     const mat = cat.conceptos.find((x: any) => x.codigo === 'MATRICULA');
     if (mat) $('pagoInicial.conceptoId').value = String(mat.id);
@@ -542,5 +820,13 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   filtrarCursos();
   if (inicial?.cursoIds) escribir({ cursoIds: inicial.cursoIds });
   actualizarCuotasVisibles();
+  form.querySelectorAll<HTMLElement>('.fsec[data-sec]:not([data-sec=control]) > .panel-head').forEach((h) => {
+    const a = document.createElement('div');
+    a.className = 'sec-alerta'; a.hidden = true; a.setAttribute('role', 'alert');
+    a.dataset.sec = (h.parentElement as HTMLElement).dataset.sec;
+    h.after(a);
+  });
+  irA(0, true);
   estadoSecciones(erroresCliente('registrar'));
+  resumenLateral();
 </script>

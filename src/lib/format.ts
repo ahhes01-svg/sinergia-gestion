@@ -30,3 +30,6 @@ export const mesCorto = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return new Intl.DateTimeFormat('es-PE', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15))).replace('.', '') + (m === 1 ? ` ${String(y).slice(2)}` : '');
 };
+/** "CELOMIT HUAMAN" → "Celomit Huaman": se lee mejor en tablas y no parte la línea. */
+export const nombrePropio = (s: unknown) =>
+  s == null ? '' : String(s).toLocaleLowerCase('es-PE').replace(/(^|[\s\-'])(\p{L})/gu, (_, sep, l) => sep + l.toLocaleUpperCase('es-PE'));

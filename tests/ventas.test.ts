@@ -94,3 +94,19 @@ test('anular exige motivo y conserva el historial', async () => {
   assert.equal(d.venta.estado, 'anulada');
   assert.equal(d.historial[0].motivo, 'Registro de prueba');
 });
+
+test('la venta recuperada exige motivo, descuento y una venta anterior del mismo alumno', async () => {
+  const admin = await usuario('admin');
+  const [orig] = await sql`SELECT v.id, a.dni FROM ventas v JOIN alumnos a ON a.id = v.alumno_id WHERE v.estado <> 'anulada' ORDER BY v.id LIMIT 1`;
+  const base = { ...(await venta93()), tipoVenta: 'recuperada' as const, pagoInicial: { conceptoId: (await venta93()).pagoInicial.conceptoId, monto: 120 } };
+  await assert.rejects(crearVenta(base, 'registrar', admin), (e: HttpError) => e.status === 422 && 'motivoRecuperacion' in ((e.detalles ?? {}) as object) && 'descuento' in ((e.detalles ?? {}) as object));
+  const otro = { ...base, alumno: { ...base.alumno, dni: '40000001' }, ventaOrigenId: orig.id, motivoRecuperacion: 'no_pago' as const, descuento: 100 };
+  await assert.rejects(crearVenta(otro, 'registrar', admin), (e: HttpError) => e.status === 422 && 'ventaOrigenId' in ((e.detalles ?? {}) as object));
+  const r = await crearVenta({ ...base, alumno: { ...base.alumno, dni: orig.dni }, ventaOrigenId: orig.id, motivoRecuperacion: 'ambos', descuento: 150 }, 'registrar', admin);
+  const v = (await obtenerVenta(r.id, admin)).venta;
+  assert.equal(v.tipo_venta, 'recuperada');
+  assert.equal(v.venta_origen_id, orig.id);
+  assert.equal(v.descuento, 150);
+  const lista = await listarVentas({ tipo: 'recuperada' }, admin);
+  assert.ok(lista.rows.every((x) => x.tipo_venta === 'recuperada') && lista.rows.some((x) => x.id === r.id));
+});

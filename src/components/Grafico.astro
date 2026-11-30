@@ -1,53 +1,70 @@
 ---
 // Gráfico Chart.js renderizado en el cliente a partir de datos del servidor.
-interface Props { id: string; tipo: 'bar' | 'line' | 'doughnut' | 'barh'; etiquetas: string[]; series: { nombre: string; datos: number[]; color?: string; tenue?: boolean }[]; moneda?: boolean; alto?: 'sm' | 'md' }
-const { id, tipo, etiquetas, series, moneda = false, alto = 'md' } = Astro.props;
+interface Props {
+  id: string; tipo: 'bar' | 'line' | 'doughnut' | 'barh'; etiquetas: string[];
+  series: { nombre: string; datos: number[]; color?: string; tenue?: boolean }[];
+  moneda?: boolean; alto?: 'sm' | 'md' | 'lg'; apilado?: boolean; leyenda?: boolean; colores?: string[];
+}
+const { id, tipo, etiquetas, series, moneda = false, alto = 'md', apilado = false, leyenda, colores } = Astro.props;
 ---
-<div class:list={['chart-box', alto === 'sm' && 'sm']}>
-  <canvas id={id} data-grafico={JSON.stringify({ tipo, etiquetas, series, moneda })} role="img" aria-label={series.map((s) => s.nombre).join(', ')}></canvas>
+<div class:list={['chart-box', alto === 'sm' && 'sm', alto === 'lg' && 'lg']}>
+  <canvas id={id} data-grafico={JSON.stringify({ tipo, etiquetas, series, moneda, apilado, leyenda, colores })} role="img" aria-label={series.map((s) => s.nombre).join(', ')}></canvas>
 </div>
 <script>
   import { Chart, BarController, BarElement, LineController, LineElement, PointElement, DoughnutController, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler } from 'chart.js';
   Chart.register(BarController, BarElement, LineController, LineElement, PointElement, DoughnutController, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler);
-  Chart.defaults.font.family = "'Public Sans Variable', system-ui, sans-serif";
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.font.size = 12;
-  Chart.defaults.color = '#5b6675';
-  // Paleta institucional ordenada: azules y un dorado de acento; luego tonos neutros.
-  const PALETA = ['#12355b', '#3f78b5', '#c39434', '#7fa7d1', '#5b6675', '#a9c3df', '#8c6a2a', '#cfd5de'];
+  // Paleta de la marca: azul noche, celeste y naranja del sitio del instituto; luego tonos de apoyo.
+  const PALETA = ['#011c38', '#00a6d2', '#ff8a1f', '#7fd8f0', '#2f5f8f', '#b7c4d3', '#ffc285', '#4b5563'];
+  const oscuro = () => document.documentElement.dataset.tema === 'oscuro';
+  const tinta = () => (oscuro() ? '#a3afc0' : '#6e6e73');
+  const rejilla = () => (oscuro() ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)');
+  const borde = () => (oscuro() ? '#0f1b2d' : '#fff');
+  const primario = (c: string) => (oscuro() && c === '#011c38' ? '#6b8fb8' : c);
   const soles = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  document.querySelectorAll<HTMLCanvasElement>('canvas[data-grafico]').forEach((cv) => {
-    if ((cv as any)._chart) return;
+
+  function construir(cv: HTMLCanvasElement) {
     const g = JSON.parse(cv.dataset.grafico!);
     const fmt = (v: number) => (g.moneda ? soles(v) : v.toLocaleString('es-PE'));
     const horizontal = g.tipo === 'barh';
     const tipo = horizontal ? 'bar' : g.tipo;
     const dona = tipo === 'doughnut';
+    const paleta = (g.colores ?? PALETA).map(primario);
+    Chart.defaults.color = tinta();
     const datasets = g.series.map((s: any, i: number) => ({
       label: s.nombre, data: s.datos,
-      backgroundColor: dona ? PALETA : s.tenue ? '#cfd5de' : s.color ?? PALETA[i],
-      borderColor: dona ? '#fff' : s.tenue ? '#a9b1bc' : s.color ?? PALETA[i],
-      borderWidth: dona ? 2 : tipo === 'line' ? 2 : 0,
-      borderRadius: tipo === 'bar' ? 3 : 0, maxBarThickness: 34,
-      pointRadius: tipo === 'line' ? 0 : undefined, pointHoverRadius: 4, tension: 0.25,
+      backgroundColor: dona ? paleta : s.tenue ? (oscuro() ? '#2a3a52' : '#d1d1d6') : primario(s.color ?? paleta[i]),
+      borderColor: dona ? borde() : s.tenue ? '#c7c7cc' : primario(s.color ?? paleta[i]),
+      borderWidth: dona ? 4 : tipo === 'line' ? 2.5 : 0,
+      borderRadius: tipo === 'bar' ? (g.apilado ? 4 : 6) : dona ? 6 : 0, borderSkipped: false, maxBarThickness: g.apilado ? 22 : 28,
+      pointRadius: tipo === 'line' ? 0 : undefined, pointHoverRadius: 4, tension: 0.3,
       borderDash: s.tenue && tipo === 'line' ? [4, 4] : undefined,
-      fill: false,
+      fill: false, stack: g.apilado ? 'a' : undefined,
     }));
-    (cv as any)._chart = new Chart(cv, {
+    const mostrarLeyenda = g.leyenda ?? (dona || g.series.length > 1);
+    return new Chart(cv, {
       type: tipo,
       data: { labels: g.etiquetas, datasets },
       options: {
         responsive: true, maintainAspectRatio: false, indexAxis: horizontal ? 'y' : 'x',
         interaction: { mode: dona ? 'nearest' : 'index', intersect: dona },
-        cutout: dona ? '62%' : undefined,
+        cutout: dona ? '74%' : undefined,
         plugins: {
-          legend: { display: dona || g.series.length > 1, position: dona ? 'right' : 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded' } },
-          tooltip: { backgroundColor: '#141b24', padding: 10, cornerRadius: 6, callbacks: { label: (c: any) => ` ${c.dataset.label}: ${fmt(dona ? c.parsed : horizontal ? c.parsed.x : c.parsed.y)}` } },
+          legend: { display: mostrarLeyenda, position: dona ? 'right' : 'top', align: 'end', labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'circle' } },
+          tooltip: { backgroundColor: 'rgba(1,28,56,.94)', padding: 10, cornerRadius: 10, callbacks: { label: (c: any) => ` ${c.dataset.label}: ${fmt(dona ? c.parsed : horizontal ? c.parsed.x : c.parsed.y)}` } },
         },
         scales: dona ? {} : {
-          x: { grid: { display: horizontal, color: '#eef1f4' }, border: { display: false }, ticks: horizontal ? { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } : { maxRotation: 0, autoSkip: true } },
-          y: { grid: { display: !horizontal, color: '#eef1f4' }, border: { display: false }, beginAtZero: true, ticks: horizontal ? { autoSkip: false } : { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } },
+          x: { stacked: g.apilado, grid: { display: horizontal, color: rejilla() }, border: { display: false }, ticks: horizontal ? { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } : { maxRotation: 0, autoSkip: true } },
+          y: { stacked: g.apilado, grid: { display: !horizontal, color: rejilla() }, border: { display: false }, beginAtZero: true, ticks: horizontal ? { autoSkip: false } : { callback: (v: any) => fmt(v), maxTicksLimit: 5, precision: 0 } },
         },
       },
     });
+  }
+  const pintar = () => document.querySelectorAll<HTMLCanvasElement>('canvas[data-grafico]').forEach((cv) => {
+    (cv as any)._chart?.destroy();
+    (cv as any)._chart = construir(cv);
   });
+  pintar();
+  window.addEventListener('tema', pintar);
 </script>

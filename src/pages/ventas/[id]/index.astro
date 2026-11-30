@@ -60,8 +60,11 @@ const ACCIONES: Record<string, { label: string; icon: string; cls: string }> = {
         <header class="panel-head"><h2>Información de la venta</h2></header>
         <div class="panel-body">
           <dl class="dl">
-            {[campo('Tipo de comprobante', COMPROBANTES[v.tipo_comprobante as keyof typeof COMPROBANTES]), campo('Origen de referido', v.origen_referido), campo('Fecha y hora', fechaHora(v.fecha_registro)),
-              campo('Promotor real', v.promotor), campo('DNI del promotor', v.promotor_dni), campo('Código de ciclo', v.ciclo)].map((f) =>
+            {[campo('Tipo de venta', v.tipo_venta === 'recuperada' ? 'Venta recuperada' : 'Venta normal'), campo('Tipo de comprobante', COMPROBANTES[v.tipo_comprobante as keyof typeof COMPROBANTES]), campo('Origen de referido', v.origen_referido), campo('Fecha y hora', fechaHora(v.fecha_registro)),
+              campo('Promotor real', v.promotor), campo('DNI del promotor', v.promotor_dni), campo('Código de ciclo', v.ciclo), ...(v.tipo_venta === 'recuperada' ? [
+              campo('Venta anterior', v.venta_origen_numero ? `N.º ${v.venta_origen_numero}` : v.programa_anterior),
+              campo('Motivo de recuperación', ({ no_culmino: 'No culminó el diplomado', no_pago: 'No pagó sus cuotas', ambos: 'No culminó ni pagó sus cuotas' } as Record<string, string>)[v.motivo_recuperacion]),
+              campo('Descuento otorgado', v.descuento != null ? soles(v.descuento) : null)] : [])].map((f) =>
               <div><dt>{f.dt}</dt><dd class:list={[!f.dd && 'empty-val']}>{f.dd ?? 'Sin información'}</dd></div>)}
           </dl>
         </div>

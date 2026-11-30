@@ -6,15 +6,93 @@ import { catalogosActivos } from '../../server/services/catalogos';
 import { promotoresActivos } from '../../server/services/promotores';
 import { siguienteNumeroVenta } from '../../server/services/secuencia';
 
-const [catalogos, promotores, siguiente] = await Promise.all([catalogosActivos(), promotoresActivos(), siguienteNumeroVenta()]);
+const t = Astro.url.searchParams.get('tipo');
+const tipo = t === 'normal' || t === 'recuperada' ? t : null;
+const u = Astro.locals.usuario!;
+const nombre = u.nombre.split(' ')[0];
+const saludo = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date())); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
+const [catalogos, promotores, siguiente] = tipo
+  ? await Promise.all([catalogosActivos(), promotoresActivos(), siguienteNumeroVenta()])
+  : [null, null, await siguienteNumeroVenta()];
 ---
 <AppLayout titulo="Registrar venta" seccion="nueva">
-  <div class="page-head">
-    <div>
-      <div class="crumbs"><a href="/ventas">Ventas</a><Icon name="chevron-right" size="sm" />Nueva</div>
-      <h1>Registrar venta</h1>
-      <p>Completa las secciones en orden. Puedes guardar un borrador si todavía falta información.</p>
+  {!tipo ? (
+    <div class="elegir">
+      <p class="eyebrow">{saludo}, {nombre}</p>
+      <h1>¿Qué venta vas a registrar?</h1>
+      <p class="lead">Elige el tipo y te llevamos al formulario correspondiente.{siguiente ? ` Será la venta N.º ${siguiente}.` : ''}</p>
+      <div class="opciones">
+        <a class="opcion" href="/ventas/nueva?tipo=normal">
+          <span class="glyph g-normal"><Icon name="file-plus-2" /></span>
+          <span class="txt">
+            <b>Venta normal</b>
+            <span>Alumno que se inscribe en un diplomado, incluido quien ya terminó uno y quiere llevar el segundo.</span>
+          </span>
+          <span class="go"><Icon name="chevron-right" /></span>
+        </a>
+        <a class="opcion" href="/ventas/nueva?tipo=recuperada">
+          <span class="glyph g-rec"><Icon name="history" /></span>
+          <span class="txt">
+            <b>Venta recuperada</b>
+            <span>Alumno que no culminó o no pagó sus cuotas y vuelve al mismo diplomado u otro, con descuento.</span>
+          </span>
+          <span class="go"><Icon name="chevron-right" /></span>
+        </a>
+      </div>
+      <nav class="atajos">
+        <a href="/ventas">{u.rol === 'vendedor' ? 'Ver mis ventas' : 'Ver ventas'}</a>
+        <a href="/ventas?estado=borrador">Borradores</a>
+        <a href="/">Ir al panel</a>
+      </nav>
     </div>
-  </div>
-  <VentaForm catalogos={catalogos} promotores={promotores} siguienteNumero={siguiente} />
+  ) : (
+    <>
+      <div class="page-head">
+        <div>
+          <div class="crumbs"><a href="/ventas/nueva">Registrar venta</a><Icon name="chevron-right" size="sm" />{tipo === 'recuperada' ? 'Recuperada' : 'Normal'}</div>
+          <h1>{tipo === 'recuperada' ? 'Venta recuperada' : 'Venta normal'}</h1>
+          <p>{tipo === 'recuperada' ? 'Ingresa el DNI para ver las inscripciones anteriores del alumno.' : 'Completa las secciones en orden. Puedes guardar un borrador si falta información.'}</p>
+        </div>
+      </div>
+      <VentaForm catalogos={catalogos!} promotores={promotores!} siguienteNumero={siguiente} tipo={tipo} />
+    </>
+  )}
 </AppLayout>
+<style>
+  .elegir { max-width: 820px; margin: 4vh auto 0; text-align: center; }
+  .eyebrow { font-size: 15px; font-weight: 600; color: var(--brand-cyan-ink); margin-bottom: 8px; letter-spacing: -.01em; }
+  .elegir h1 { font-size: 44px; letter-spacing: -.035em; line-height: 1.06; }
+  .lead { font-size: 18px; color: var(--ink-500); margin: 14px auto 0; max-width: 560px; letter-spacing: -.015em; }
+  .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 44px; text-align: left; }
+  .opcion {
+    position: relative; display: flex; flex-direction: column; gap: 18px; padding: 28px 28px 26px; min-height: 240px;
+    background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-card); color: var(--ink-900);
+    transition: transform .35s var(--spring), box-shadow .35s var(--ease);
+  }
+  .opcion:hover { text-decoration: none; transform: translateY(-3px) scale(1.01); box-shadow: var(--shadow-raise); }
+  .opcion:active { transform: scale(.99); }
+  .opcion:focus-visible { outline: none; box-shadow: var(--shadow-raise), var(--focus); }
+  .glyph { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; color: #fff; }
+  .glyph :global(.icon) { width: 26px; height: 26px; stroke-width: 1.8; }
+  .g-normal { background: linear-gradient(180deg, #0d3766, #011c38); box-shadow: 0 6px 16px -6px rgba(1, 28, 56, .6); }
+  .g-normal :global(.icon) { color: #5fd3f3; }
+  .g-rec { background: linear-gradient(180deg, #21bfe6, #0094bd); box-shadow: 0 6px 16px -6px rgba(0, 148, 189, .6); }
+  .txt { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+  .txt b { font-family: var(--font-display); font-size: 24px; font-weight: 650; letter-spacing: -.025em; }
+  .txt span { color: var(--ink-500); font-size: 14.5px; line-height: 1.45; letter-spacing: -.01em; }
+  .go { position: absolute; top: 28px; right: 24px; width: 30px; height: 30px; border-radius: 50%; background: var(--fill-2); display: grid; place-items: center; color: var(--ink-400); transition: background .2s, color .2s; }
+  .opcion:hover .go { background: var(--brand-ink); color: #fff; }
+  .atajos { display: flex; justify-content: center; gap: 28px; margin-top: 36px; font-size: 14px; }
+  @media (max-width: 720px) {
+    .elegir { margin-top: 8px; }
+    .elegir h1 { font-size: 32px; }
+    .lead { font-size: 16px; }
+    .opciones { grid-template-columns: 1fr; margin-top: 28px; }
+    .opcion { min-height: 0; flex-direction: row; align-items: center; padding: 18px; gap: 14px; }
+    .txt { margin-top: 0; }
+    .txt b { font-size: 18px; }
+    .txt span { font-size: 13px; }
+    .go { position: static; flex: none; }
+    .glyph { width: 44px; height: 44px; border-radius: 12px; }
+  }
+</style>

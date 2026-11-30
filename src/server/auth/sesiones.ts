@@ -15,6 +15,7 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export interface ResultadoLogin {
   ok: boolean;
   error?: string;
+  rol?: string;
   token?: string;
   expira?: Date;
 }
@@ -24,7 +25,7 @@ export async function iniciarSesion(
 ): Promise<ResultadoLogin> {
   const id = identificador.trim().toLowerCase();
   const [u] = await sql`
-    SELECT id, password_hash, activo, bloqueado_hasta, intentos_fallidos
+    SELECT id, rol, password_hash, activo, bloqueado_hasta, intentos_fallidos
     FROM usuarios WHERE lower(usuario) = ${id} OR lower(correo) = ${id}`;
   const generico = 'Usuario o contraseña incorrectos.';
   if (!u) {
@@ -51,7 +52,7 @@ export async function iniciarSesion(
   await sql`UPDATE usuarios SET ultimo_acceso = now(), intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ${u.id}`;
   await sql`DELETE FROM sesiones WHERE expira_en < now()`;
   await auditar({ usuarioId: u.id, accion: 'login', entidad: 'usuario', entidadId: u.id, ip });
-  return { ok: true, token, expira };
+  return { ok: true, token, expira, rol: u.rol as string };
 }
 
 export async function usuarioDeToken(token: string | undefined): Promise<UsuarioSesion | null> {
