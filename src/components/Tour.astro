@@ -1,0 +1,169 @@
+---
+// Recorrido guiado: resalta cada parte de la pantalla con una explicación breve.
+// Se muestra solo la primera vez en cada pantalla y se puede repetir desde el menú de usuario.
+interface Props { rol: string }
+const { rol } = Astro.props;
+---
+<div class="tour" id="tour" data-rol={rol} hidden>
+  <div class="tour-foco" aria-hidden="true"></div>
+  <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-t">
+    <div class="tour-top"><span class="tour-n"></span><button type="button" class="tour-x" data-tour-fin aria-label="Cerrar recorrido">Saltar</button></div>
+    <h3 id="tour-t"></h3>
+    <p class="tour-p"></p>
+    <div class="tour-pie">
+      <span class="tour-puntos"></span>
+      <button type="button" class="btn btn-ghost btn-sm" data-tour-atras>Atrás</button>
+      <button type="button" class="btn btn-primary btn-sm" data-tour-sig>Siguiente</button>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .tour { position: fixed; inset: 0; z-index: 90; }
+  .tour[hidden] { display: none; }
+  .tour-foco {
+    position: fixed; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(0, 166, 210, .9), 0 0 0 9999px rgba(1, 20, 40, .58);
+    transition: top .5s cubic-bezier(.65, 0, .35, 1), left .5s cubic-bezier(.65, 0, .35, 1), width .5s cubic-bezier(.65, 0, .35, 1), height .5s cubic-bezier(.65, 0, .35, 1), opacity .3s;
+  }
+  .tour-foco::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 0 rgba(0, 166, 210, .55); animation: tour-pulso 1.8s ease-out infinite; }
+  @keyframes tour-pulso { 70% { box-shadow: 0 0 0 12px rgba(0, 166, 210, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 166, 210, 0); } }
+  .tour-card {
+    position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--surface, #fff); color: var(--ink-900); border-radius: 18px; padding: 16px 18px 14px;
+    box-shadow: 0 24px 60px -20px rgba(1, 28, 56, .55), 0 0 0 1px rgba(1, 28, 56, .06);
+    transition: top .5s cubic-bezier(.65, 0, .35, 1), left .5s cubic-bezier(.65, 0, .35, 1);
+  }
+  .tour-card.entra .tour-anim { animation: tour-txt .45s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes tour-txt { from { opacity: 0; transform: translateY(6px); } }
+  .tour-top { display: flex; justify-content: space-between; align-items: center; }
+  .tour-n { font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-cyan-ink, #00799c); }
+  .tour-x { border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--ink-400); cursor: pointer; padding: 2px 4px; }
+  .tour-x:hover { color: var(--ink-900); }
+  .tour-card h3 { font-size: 17px; letter-spacing: -.015em; margin-top: 6px; }
+  .tour-p { font-size: 14px; line-height: 1.5; color: var(--ink-500); margin-top: 4px; }
+  .tour-pie { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .tour-puntos { flex: 1; display: flex; gap: 5px; }
+  .tour-puntos i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong, #d1d1d6); transition: width .3s, background .3s; }
+  .tour-puntos i.on { width: 18px; background: var(--brand-cyan, #00a6d2); }
+  .tour-card::before { content: ''; position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); left: var(--fx, 24px); }
+  .tour-card[data-lado='abajo']::before { top: -6px; }
+  .tour-card[data-lado='arriba']::before { bottom: -6px; }
+  .tour-card[data-lado='derecha']::before { left: -6px; top: var(--fy, 24px); }
+  @media (prefers-reduced-motion: reduce) { .tour-foco, .tour-card { transition: none; } .tour-foco::after { animation: none; } }
+</style>
+
+<script>
+  type Paso = { sel: string; t: string; p: string };
+  const raiz = document.getElementById('tour')!;
+  const rol = raiz.dataset.rol!;
+  const foco = raiz.querySelector<HTMLElement>('.tour-foco')!;
+  const card = raiz.querySelector<HTMLElement>('.tour-card')!;
+  const btnSig = raiz.querySelector<HTMLButtonElement>('[data-tour-sig]')!;
+  const btnAtras = raiz.querySelector<HTMLButtonElement>('[data-tour-atras]')!;
+
+  const COMUNES: Paso[] = [
+    { sel: '.nav-cta a', t: 'Registrar venta', p: 'Desde aquí empiezas cada matrícula, sea venta normal o recuperada.' },
+    { sel: '.tb-search', t: 'Búsqueda rápida', p: 'Encuentra cualquier venta por número, DNI o nombre del alumno. Atajo: tecla /.' },
+    { sel: '[data-menu=avisos]', t: 'Avisos', p: 'Te avisa de ventas por validar u observadas, borradores sin terminar y cuotas vencidas.' },
+    { sel: '#tema-toggle', t: 'Modo claro u oscuro', p: 'Cambia la apariencia cuando trabajes de noche.' },
+    { sel: '[data-menu=usuario]', t: 'Tu cuenta', p: 'Tu perfil, cerrar sesión y este recorrido, por si quieres verlo otra vez.' },
+  ];
+  function pasos(): { clave: string; lista: Paso[] } | null {
+    const path = location.pathname;
+    const tipo = new URLSearchParams(location.search).get('tipo');
+    if (path === '/') return { clave: 'panel', lista: [
+      { sel: '.hero', t: 'Tu resumen del día', p: 'Ventas de hoy, del mes y el monto comprometido, apenas entras.' },
+      { sel: '[data-tour=ventas-anio]', t: 'Ventas del año', p: 'Cada mes separa ventas normales y recuperadas. Cambia el año en el selector.' },
+      { sel: '.tabla-card', t: 'Últimas ventas', p: 'Las ventas más recientes con el porcentaje que ya se cobró. Haz clic en una para ver su ficha.' },
+      ...COMUNES,
+    ] };
+    if (path === '/ventas/nueva' && !tipo) return { clave: 'elegir', lista: [
+      { sel: '.opcion:nth-of-type(1)', t: 'Venta normal', p: 'Para el alumno que vuelve a llevar un segundo diplomado.' },
+      { sel: '.opcion:nth-of-type(2)', t: 'Venta recuperada', p: 'Para quien no terminó o no pagó sus cuotas y retoma el mismo u otro diplomado con descuento.' },
+      ...COMUNES.slice(1),
+    ] };
+    if (path === '/ventas/nueva' && tipo) return { clave: 'registro', lista: [
+      { sel: '.stepper', t: 'Cinco pasos', p: 'Venta, alumno, programa, pagos y revisión. Cada paso se valida antes de seguir.' },
+      { sel: '.fsec.activa', t: 'Completa los datos', p: 'Los campos con * son obligatorios. Con Enter pasas al siguiente paso.' },
+      { sel: '.venta-aside', t: 'Resumen y borrador', p: 'Los montos se calculan solos. Si te falta un dato, guarda un borrador y termínalo después.' },
+    ] };
+    return null;
+  }
+
+  let lista: Paso[] = [];
+  let i = 0;
+  let clave = '';
+  const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).getClientRects().length > 0 && el.getBoundingClientRect().width > 0;
+
+  function colocar() {
+    const el = document.querySelector(lista[i].sel);
+    if (!visible(el)) return;
+    const r = el.getBoundingClientRect();
+    const m = 6;
+    Object.assign(foco.style, { top: `${r.top - m}px`, left: `${r.left - m}px`, width: `${r.width + m * 2}px`, height: `${r.height + m * 2}px` });
+    const cw = card.offsetWidth, ch = card.offsetHeight, gap = 16;
+    let lado = 'abajo', top = r.bottom + m + gap, left = r.left + r.width / 2 - cw / 2;
+    if (top + ch > innerHeight - 12) { lado = 'arriba'; top = r.top - m - gap - ch; }
+    if (top < 12) {
+      // Elemento muy alto: la tarjeta va a su derecha o encima, dentro de la pantalla
+      if (r.right + gap + cw < innerWidth - 12) { lado = 'derecha'; left = r.right + m + gap; top = Math.min(Math.max(12, r.top), innerHeight - ch - 12); }
+      else { lado = 'centro'; top = innerHeight - ch - 24; }
+    }
+    left = Math.min(Math.max(12, left), innerWidth - cw - 12);
+    card.dataset.lado = lado;
+    card.style.setProperty('--fx', `${Math.min(Math.max(18, r.left + r.width / 2 - left - 6), cw - 30)}px`);
+    card.style.setProperty('--fy', `${Math.min(Math.max(18, r.top + 20 - top), ch - 30)}px`);
+    Object.assign(card.style, { top: `${top}px`, left: `${left}px` });
+  }
+
+  function mostrar(n: number) {
+    i = n;
+    const el = document.querySelector(lista[i].sel);
+    el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    raiz.querySelector('.tour-n')!.textContent = `${i + 1} de ${lista.length}`;
+    raiz.querySelector('#tour-t')!.textContent = lista[i].t;
+    raiz.querySelector('.tour-p')!.textContent = lista[i].p;
+    raiz.querySelector('.tour-puntos')!.innerHTML = lista.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    ['#tour-t', '.tour-p'].forEach((s) => raiz.querySelector(s)!.classList.add('tour-anim'));
+    card.classList.remove('entra'); void card.offsetWidth; card.classList.add('entra');
+    btnAtras.hidden = i === 0;
+    btnSig.textContent = i === lista.length - 1 ? 'Entendido' : 'Siguiente';
+    colocar();
+    setTimeout(colocar, 380);
+    btnSig.focus({ preventScroll: true });
+  }
+
+  function iniciar(forzar = false) {
+    const p = pasos();
+    if (!p) return;
+    clave = `sinergia-tour-${rol}-${p.clave}`;
+    try { if (!forzar && localStorage.getItem(clave)) return; } catch {}
+    lista = p.lista.filter((x) => visible(document.querySelector(x.sel)));
+    if (!lista.length) return;
+    raiz.hidden = false;
+    document.body.style.overflow = 'hidden';
+    mostrar(0);
+  }
+  function terminar() {
+    raiz.hidden = true;
+    document.body.style.overflow = '';
+    try { localStorage.setItem(clave, '1'); } catch {}
+  }
+
+  btnSig.addEventListener('click', () => (i < lista.length - 1 ? mostrar(i + 1) : terminar()));
+  btnAtras.addEventListener('click', () => i > 0 && mostrar(i - 1));
+  raiz.querySelector('[data-tour-fin]')!.addEventListener('click', terminar);
+  raiz.addEventListener('click', (e) => { if (e.target === raiz) terminar(); });
+  document.addEventListener('keydown', (e) => {
+    if (raiz.hidden) return;
+    if (e.key === 'Escape') terminar();
+    else if (e.key === 'ArrowRight') btnSig.click();
+    else if (e.key === 'ArrowLeft') btnAtras.click();
+  });
+  addEventListener('resize', () => !raiz.hidden && colocar());
+  addEventListener('scroll', () => !raiz.hidden && colocar(), { passive: true });
+  addEventListener('tour', () => iniciar(true));
+  // Primera visita: espera a que termine la animación de entrada
+  const espera = document.documentElement.hasAttribute('data-entrada') ? 2100 : 700;
+  setTimeout(() => iniciar(), espera);
+</script>

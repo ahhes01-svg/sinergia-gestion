@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Tour from '../components/Tour.astro';
 import Icon from '../components/Icon.astro';
 import { puede, ROL_ETIQUETA } from '../server/auth/permisos';
 import { iniciales } from '../lib/format';
@@ -52,11 +53,13 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
         var t = localStorage.getItem('sinergia-tema');
         if (t === 'oscuro' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
         if (localStorage.getItem('sinergia-menu') === 'mini') document.documentElement.dataset.menu = 'mini';
+        if (sessionStorage.getItem('sinergia-entrada') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.setAttribute('data-entrada', ''); sessionStorage.removeItem('sinergia-entrada'); }
       } catch (e) {}
     })();
   </script>
 </head>
 <body>
+  <div class="entrada-velo" aria-hidden="true"><img src="/marca/buho.webp" alt="" /></div>
   <div class="app" id="app">
     <aside class="sidebar" aria-label="Navegación principal">
       <a href="/" class="brand">
@@ -92,6 +95,7 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
           <kbd>/</kbd>
         </form>
         <div class="tb-right">
+          <button type="button" class="tb-btn" id="tour-btn" aria-label="Ver recorrido guiado" title="Recorrido guiado"><Icon name="circle-help" /></button>
           <button type="button" class="tb-btn" id="tema-toggle" aria-label="Cambiar tema claro u oscuro" title="Tema">
             <span class="ic-claro"><Icon name="moon" /></span><span class="ic-oscuro"><Icon name="sun" /></span>
           </button>
@@ -116,6 +120,7 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
               <div class="pop-perfil"><span class="avatar lg">{iniciales(u.nombre)}</span><div><b>{u.nombre}</b><span class="muted small">{u.correo ?? ROL_ETIQUETA[u.rol]}</span></div></div>
               <a href="/perfil" class="pop-item"><span class="pop-ic t-info"><Icon name="user-round" size="sm" /></span>Mi perfil</a>
               <a href="/ventas" class="pop-item"><span class="pop-ic t-mute"><Icon name="list" size="sm" /></span>{u.rol === 'vendedor' ? 'Mis ventas' : 'Ventas'}</a>
+              <button type="button" class="pop-item" data-ver-tour><span class="pop-ic t-ok"><Icon name="circle-help" size="sm" /></span>Ver recorrido guiado</button>
               <form method="post" action="/api/auth/logout"><button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px"><Icon name="log-out" size="sm" />Cerrar sesión</button></form>
             </div>
           </div>
@@ -130,6 +135,7 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
       </footer>
     </div>
   </div>
+  <Tour rol={u.rol} />
   <script>
     import { mostrarToastDiferido } from '../lib/cliente';
     const app = document.getElementById('app')!;
@@ -166,6 +172,8 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
       if ((e.target as HTMLElement).closest('a, button, input, select')) return;
       if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!;
     }));
+    document.querySelectorAll('#tour-btn, [data-ver-tour]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); cerrar(); dispatchEvent(new Event('tour')); }));
+    if (raiz.hasAttribute('data-entrada')) setTimeout(() => raiz.removeAttribute('data-entrada'), 2600);
     mostrarToastDiferido();
   </script>
 </body>

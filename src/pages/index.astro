@@ -84,7 +84,7 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
     </section>
 
     <!-- Ventas del año -->
-    <section class="panel card c8">
+    <section class="panel card c8" data-tour="ventas-anio">
       <header class="card-head">
         <div><h2>Ventas del año</h2>
           <div class="big">{entero(k.ventas_anio)} <small class="muted">ventas</small> {dAnio && <span class:list={['pill', dAnio.sube ? 'up' : 'down']}>{dAnio.txt}</span>} <small class="muted">vs. {d.anio - 1}</small></div>

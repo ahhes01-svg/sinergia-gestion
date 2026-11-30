@@ -64,6 +64,55 @@ const { titulo } = Astro.props;
       .hero-copy, .hero-foot, .auth-hero::after { display: none; }
       .auth-main { padding: 32px 22px 40px; align-items: flex-start; }
     }
+    /* ---- Animación de entrada ---- */
+    @keyframes ent-sube { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+    @keyframes ent-panel { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    @keyframes ent-buho { 0% { opacity: 0; transform: translateY(-10px) scale(.6) rotate(-8deg); } 60% { opacity: 1; transform: translateY(0) scale(1.06) rotate(2deg); } 100% { transform: none; } }
+    @keyframes ent-anillos { from { opacity: 0; transform: scale(.7) rotate(-20deg); } to { opacity: 1; transform: none; } }
+    .auth-hero { animation: ent-panel .9s cubic-bezier(.76, 0, .24, 1) both; }
+    .auth-hero::after { animation: ent-anillos 1.6s cubic-bezier(.16, 1, .3, 1) .5s both; }
+    .hero-logo .owl { animation: ent-buho .9s cubic-bezier(.16, 1, .3, 1) .55s both; }
+    .hero-logo > div { animation: ent-sube .7s cubic-bezier(.16, 1, .3, 1) .7s both; }
+    .hero-copy > * { animation: ent-sube .8s cubic-bezier(.16, 1, .3, 1) both; }
+    .hero-copy > :nth-child(1) { animation-delay: .8s; }
+    .hero-copy > :nth-child(2) { animation-delay: .9s; }
+    .hero-copy > :nth-child(3) { animation-delay: 1s; }
+    .hero-pasos span { animation: ent-sube .6s cubic-bezier(.16, 1, .3, 1) both; }
+    .hero-pasos span:nth-child(1) { animation-delay: 1.1s; }
+    .hero-pasos span:nth-child(2) { animation-delay: 1.2s; }
+    .hero-pasos span:nth-child(3) { animation-delay: 1.3s; }
+    .hero-foot { animation: ent-sube .6s ease 1.4s both; }
+    .auth-card { animation: none; }
+    .auth-card > *, .auth-card form > * { animation: ent-sube .7s cubic-bezier(.16, 1, .3, 1) both; }
+    .auth-card > :nth-child(1) { animation-delay: .35s; }
+    .auth-card > :nth-child(2) { animation-delay: .43s; }
+    .auth-card form > :nth-child(1) { animation-delay: .52s; }
+    .auth-card form > :nth-child(2) { animation-delay: .6s; }
+    .auth-card form > :nth-child(3) { animation-delay: .68s; }
+    .auth-card form > :nth-child(4) { animation-delay: .76s; }
+    .auth-card .btn-primary { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s, background .3s; }
+    .auth-card .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -12px rgba(1, 28, 56, .6); }
+    .auth-card .btn-primary.listo { background: #00a6d2 !important; color: #011c38; }
+    .auth-card .shake { animation: sacude .4s; }
+    @keyframes sacude { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+    /* ---- Transición al ingresar: el panel azul cubre la pantalla ---- */
+    .cortina { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #fff; pointer-events: none;
+      background: radial-gradient(900px 520px at 85% 110%, rgba(0, 166, 210, .38), transparent 60%), linear-gradient(160deg, #03264a 0%, #011c38 55%, #00142a 100%);
+      clip-path: inset(0 var(--der, 50%) 0 0); transition: clip-path .75s cubic-bezier(.76, 0, .24, 1); }
+    .cortina.abierta { clip-path: inset(0 0 0 0); }
+    .cortina-in { display: flex; flex-direction: column; align-items: center; gap: 16px; opacity: 0; transform: translateY(10px); transition: opacity .5s .35s, transform .6s cubic-bezier(.16, 1, .3, 1) .35s; }
+    .cortina.abierta .cortina-in { opacity: 1; transform: none; }
+    .cortina img { width: 92px; padding: 12px 10px; background: #fff; border-radius: 22px; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .6); }
+    .cortina b { font-family: var(--font-brand); font-weight: 800; font-size: 22px; letter-spacing: .04em; }
+    .cortina small { font-size: 14px; color: rgba(255, 255, 255, .7); }
+    .cortina .barra { width: 140px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+    .cortina .barra i { display: block; height: 100%; width: 40%; background: #00a6d2; border-radius: 2px; animation: carga 1s cubic-bezier(.65, 0, .35, 1) infinite; }
+    @keyframes carga { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+    @media (max-width: 900px) { .cortina { clip-path: inset(0 0 var(--abajo, 70%) 0); } .cortina.abierta { clip-path: inset(0 0 0 0); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
