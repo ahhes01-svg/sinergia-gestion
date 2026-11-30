@@ -390,7 +390,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
 
 <script>
   import { ventaSchema, borradorSchema } from '../server/validation/venta';
-  import { api, confirmar, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
+  import { api, confirmar, elegir, ocupado, pintarErrores, toast, toastDiferido } from '../lib/cliente';
 
   const form = document.getElementById('venta-form') as HTMLFormElement;
   const cat = JSON.parse(document.getElementById('cat-data')!.textContent!);
@@ -654,7 +654,42 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   // ------------------------------------------------ guardar
   let cambios = false;
   form.addEventListener('input', () => (cambios = true), { once: true });
-  window.addEventListener('beforeunload', (e) => { if (cambios) e.preventDefault(); });
+  // Cerrar o recargar la pestaña: el navegador solo permite su aviso propio
+  window.addEventListener('beforeunload', (e) => { if (cambios && !saliendo) e.preventDefault(); });
+  // Dentro del sistema (menú, enlaces, búsqueda, cerrar sesión): aviso con el estilo de Sinergia
+  let saliendo = false;
+  async function avisoSalida(continuar: () => void, destino?: string) {
+    const puedeBorrador = !!document.getElementById('btn-borrador');
+    const r = await elegir({
+      titulo: 'Tienes una venta sin guardar',
+      mensaje: puedeBorrador
+        ? 'Si sales ahora se perderán los datos que ingresaste. Puedes guardarla como borrador y terminarla después.'
+        : 'Si sales ahora se perderán los cambios que hiciste en esta venta.',
+      icono: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>',
+      opciones: [
+        { valor: 'salir', texto: 'Salir sin guardar', estilo: 'ghost' },
+        { valor: 'seguir', texto: 'Seguir editando', estilo: puedeBorrador ? '' : 'primary' },
+        ...(puedeBorrador ? [{ valor: 'borrador', texto: 'Guardar borrador', estilo: 'primary' as const }] : []),
+      ],
+    });
+    if (r === 'salir') { saliendo = true; continuar(); }
+    else if (r === 'borrador') guardar('borrador', document.getElementById('btn-borrador') as HTMLButtonElement, destino);
+  }
+  document.addEventListener('click', (e) => {
+    if (!cambios || saliendo || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download') || form.contains(a) && !a.matches('.venta-aside a')) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
+    e.preventDefault();
+    avisoSalida(() => (location.href = url.href), url.pathname + url.search);
+  }, true);
+  document.addEventListener('submit', (e) => {
+    const f = e.target as HTMLFormElement;
+    if (!cambios || saliendo || f === form || f.method === 'dialog') return;
+    e.preventDefault();
+    avisoSalida(() => f.submit());
+  }, true);
 
   function texto(sel: string) { const el = $(sel) as unknown as HTMLSelectElement; return el?.selectedOptions?.[0]?.text ?? ''; }
   function resumenHtml(d: any) {
@@ -674,7 +709,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     return `<p class="muted" style="margin-bottom:12px">Revisa los datos principales antes de guardar.</p><dl class="dl cols-2">${filas.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
   }
 
-  async function guardar(modo: 'registrar' | 'borrador', btn: HTMLButtonElement) {
+  async function guardar(modo: 'registrar' | 'borrador', btn: HTMLButtonElement, destino?: string) {
     tocado = true;
     const errs = erroresCliente(modo);
     if (Object.keys(errs).length) {
@@ -705,7 +740,8 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     }
     cambios = false;
     toastDiferido(modo === 'borrador' ? `Borrador N.º ${r.data.numero} guardado.` : `Venta N.º ${r.data.numero} ${ventaId ? 'actualizada' : 'registrada'} correctamente.`);
-    location.href = `/ventas/${r.data.id}`;
+    saliendo = true;
+    location.href = destino ?? `/ventas/${r.data.id}`;
   }
   document.getElementById('btn-registrar')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
   document.getElementById('btn-registrar-final')?.addEventListener('click', (e) => guardar('registrar', e.currentTarget as HTMLButtonElement));
