@@ -18,10 +18,10 @@ const { id, tipo, etiquetas, series, moneda = false, alto = 'md', apilado = fals
   // Paleta de la marca: azul noche, celeste y naranja del sitio del instituto; luego tonos de apoyo.
   const PALETA = ['#011c38', '#00a6d2', '#ff8a1f', '#7fd8f0', '#2f5f8f', '#b7c4d3', '#ffc285', '#4b5563'];
   const oscuro = () => document.documentElement.dataset.tema === 'oscuro';
-  const tinta = () => (oscuro() ? '#93a0b2' : '#86868b');
+  const tinta = () => (oscuro() ? '#a3afc0' : '#6e6e73');
   const rejilla = () => (oscuro() ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)');
   const borde = () => (oscuro() ? '#0f1b2d' : '#fff');
-  const primario = (c: string) => (oscuro() && c === '#011c38' ? '#dbe7f3' : c);
+  const primario = (c: string) => (oscuro() && c === '#011c38' ? '#6b8fb8' : c);
   const soles = (n: number) => 'S/ ' + n.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
   function construir(cv: HTMLCanvasElement) {

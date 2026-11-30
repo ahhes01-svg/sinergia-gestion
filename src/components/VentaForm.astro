@@ -265,12 +265,13 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     <div class="panel aside-card">
       <div class="panel-head"><h2>Resumen</h2>{venta && <span class="badge b-{venta.estado}">{venta.estado === 'borrador' ? 'Borrador' : 'Edición'}</span>}</div>
       <div class="panel-body stack" style="gap:14px">
+        <dl class="r-datos" id="r-datos" aria-live="polite"></dl>
         <div class="importes">
           <div class="row between"><span class="muted">Pago inicial</span><b class="tnum" id="r-inicial">S/ 0.00</b></div>
           <div class="row between" data-cuotas><span class="muted" id="r-cuotas-label">Cuotas</span><b class="tnum" id="r-cuotas">S/ 0.00</b></div>
           <div class="row between total"><span>Total del programa</span><b class="tnum" id="r-total">S/ 0.00</b></div>
         </div>
-        <p class="small muted">Puedes guardar un borrador en cualquier paso: solo requiere DNI, apellidos y nombres.</p>
+        <p class="small muted" id="r-ayuda">Puedes guardar un borrador en cualquier paso: solo requiere DNI, apellidos y nombres.</p>
         <div class="stack" style="gap:8px">
           {!esBorrador && <button type="button" class="btn btn-primary" id="btn-registrar" style="height:40px"><Icon name="check" />Guardar cambios</button>}
           {esBorrador && <button type="button" class="btn" id="btn-borrador"><Icon name="save" />Guardar como borrador</button>}
@@ -315,8 +316,21 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   .fsec { scroll-margin-top: 16px; }
   .sec-n { width: 24px; height: 24px; border-radius: 6px; background: var(--navy-50); color: var(--navy-800); border: 1px solid var(--navy-100); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
   .sec-state { font-size: 12px; color: var(--ink-500); }
+  .sec-state.err { color: var(--warn-700); }
+  /* Aviso fijo de la sección: qué falta y un atajo a cada campo */
+  :global(.sec-alerta) { margin: 0 20px; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--err-100); color: var(--err-700); font-size: 13px; }
+  :global(.sec-alerta[hidden]) { display: none; }
+  :global(.sec-alerta b) { font-weight: 600; }
+  :global(.sec-alerta ul) { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+  :global(.sec-alerta button) { border: 0; background: rgba(255, 255, 255, .7); color: inherit; font: inherit; font-size: 12.5px; font-weight: 550; padding: 2px 9px; border-radius: 999px; cursor: pointer; }
+  :global(.sec-alerta button:hover) { background: #fff; text-decoration: underline; }
+  :global(:root[data-tema='oscuro'] .sec-alerta button) { background: rgba(255, 255, 255, .08); }
+  :global(.r-datos) { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  :global(.r-datos:empty) { display: none; }
+  :global(.r-datos div) { display: flex; flex-direction: column; min-width: 0; }
+  :global(.r-datos dt) { font-size: 12px; color: var(--ink-400); }
+  :global(.r-datos dd) { margin: 0; font-weight: 550; color: var(--ink-900); overflow-wrap: anywhere; }
   .sec-state.ok { color: var(--ok-700); }
-  .sec-state.err { color: var(--err-700); }
   /* Formulario compacto */
   .venta-sections .panel-body.form-grid { gap: 12px; padding: 16px 20px 20px; }
   .venta-sections .panel-head { padding: 14px 20px; }
@@ -373,7 +387,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     .venta-layout { grid-template-columns: 1fr; }
     .venta-aside { position: sticky; bottom: 0; top: auto; z-index: 20; }
     .aside-card { box-shadow: 0 -6px 20px -10px rgba(15,42,71,.3); }
-    .aside-card .panel-head, .aside-card p { display: none; }
+    .aside-card .panel-head, .aside-card p, .aside-card .r-datos { display: none; }
     .stepper .lbl { font-size: 11.5px; }
     .aside-card .panel-body { padding: 12px; display: grid !important; grid-template-columns: 1fr auto; align-items: center; }
     .aside-card .importes { padding: 0; background: none; }
@@ -575,12 +589,52 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
       const n = Object.keys(errs).filter((k) => seccionDe(k) === s).length;
       const st = form.querySelector(`[data-sec=${s}] .sec-state`)!;
       st.className = 'sec-state ' + (n ? 'err' : 'ok');
-      st.textContent = n ? `${n} campo${n > 1 ? 's' : ''} por completar` : 'Completo';
+      st.textContent = n ? `Faltan ${n} dato${n > 1 ? 's' : ''}` : 'Completo';
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('ok', !conError.has(s));
       document.querySelector(`[data-idx=${s}]`)?.classList.toggle('err', conError.has(s) && tocado);
     }
     if (typeof pintarStepper === 'function' && form.querySelector('.stepper')) try { pintarStepper(); } catch {}
   }
+
+  // Aviso fijo dentro de la sección (en vez de un mensaje flotante que desaparece y tapa los botones)
+  const etiquetaDe = (campo: string) => {
+    const el = form.querySelector(`[data-campo="${campo}"]`);
+    const t = el?.querySelector('label, .label')?.childNodes[0]?.textContent ?? campo;
+    return t.replace('*', '').trim();
+  };
+  function pintarAlerta(sec: string | undefined, errs: Record<string, string>) {
+    form.querySelectorAll<HTMLElement>('.sec-alerta').forEach((a) => {
+      const propios = Object.keys(errs).filter((k) => seccionDe(k) === a.dataset.sec);
+      if (!tocado || a.dataset.sec !== sec || !propios.length) { a.hidden = true; return; }
+      a.hidden = false;
+      a.innerHTML = `<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><div><b>${propios.length === 1 ? 'Falta completar 1 dato' : `Faltan completar ${propios.length} datos`}</b><ul>${propios.map((k) => `<li><button type="button" data-ir="${k}">${etiquetaDe(k)}</button></li>`).join('')}</ul></div>`;
+    });
+  }
+  form.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ir]');
+    if (!b) return;
+    const campo = form.querySelector(`[data-campo="${b.dataset.ir}"]`);
+    const el = campo?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea');
+    campo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  });
+
+  // Resumen lateral: muestra lo que ya se ingresó para confirmar sin volver atrás
+  function resumenLateral() {
+    const d = leer();
+    const opcion = (n: string) => { const el = form.querySelector<HTMLSelectElement>(`select[name="${n}"]`); return el?.value ? el.selectedOptions[0].text : ''; };
+    const alumno = [d.alumno?.apellidos, d.alumno?.nombres].filter(Boolean).join(', ').toUpperCase();
+    const filas: [string, string][] = [
+      ['Alumno', alumno ? `${alumno}${d.alumno?.dni ? ' · DNI ' + d.alumno.dni : ''}` : ''],
+      ['Promotor', selPromotor ? opcion('promotorId').split(' · ')[0] : ''],
+      ['Programa', opcion('programaId')],
+      ['Modalidad', [opcion('modalidadId'), opcion('duracionId')].filter(Boolean).join(' · ')],
+    ];
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    document.getElementById('r-datos')!.innerHTML = filas.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+  form.addEventListener('input', resumenLateral);
+  form.addEventListener('change', resumenLateral);
 
   function validarEnVivo() {
     const errs = erroresCliente('registrar');
@@ -588,6 +642,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     // Solo se marcan los campos del paso visible; los demás se revisan al llegar a ellos
     const actual = (form.querySelector('.fsec.activa') as HTMLElement | null)?.dataset.sec;
     if (tocado) pintarErrores(form, Object.fromEntries(Object.entries(errs).filter(([k]) => !actual || seccionDe(k) === actual)));
+    pintarAlerta(actual, errs);
   }
   form.addEventListener('input', () => { if (tocado) validarEnVivo(); else estadoSecciones(erroresCliente('registrar')); });
   form.addEventListener('change', () => (tocado ? validarEnVivo() : estadoSecciones(erroresCliente('registrar'))));
@@ -627,6 +682,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     if (PASOS[paso] === 'control') document.getElementById('resumen-final')!.innerHTML = resumenHtml(leer()).replace('<p class="muted" style="margin-bottom:12px">Revisa los datos principales antes de guardar.</p>', '<h3>Resumen de la venta</h3>');
     pintarStepper();
     if (!sinValidar) pintarErrores(form, null);
+    pintarAlerta(sinValidar ? PASOS[paso] : undefined, sinValidar ? erroresCliente('registrar') : {});
     form.closest('main')?.scrollTo?.({ top: 0 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const primero = form.querySelector<HTMLElement>(`.fsec.activa :is(input:not([type=hidden]):not([type=radio]), select, textarea)`);
@@ -637,7 +693,7 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
     if (Object.keys(errs).length) {
       tocado = true;
       const primero = pintarErrores(form, errs);
-      toast(`Completa ${Object.keys(errs).length === 1 ? 'el dato marcado' : `los ${Object.keys(errs).length} datos marcados`} para continuar.`, 'error');
+      pintarAlerta(PASOS[paso], errs);
       primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       (primero as HTMLElement)?.focus?.({ preventScroll: true });
       return;
@@ -764,6 +820,13 @@ const opt = (lista: any[], etiqueta = (x: any) => x.nombre) => lista.map((x) => 
   filtrarCursos();
   if (inicial?.cursoIds) escribir({ cursoIds: inicial.cursoIds });
   actualizarCuotasVisibles();
+  form.querySelectorAll<HTMLElement>('.fsec[data-sec]:not([data-sec=control]) > .panel-head').forEach((h) => {
+    const a = document.createElement('div');
+    a.className = 'sec-alerta'; a.hidden = true; a.setAttribute('role', 'alert');
+    a.dataset.sec = (h.parentElement as HTMLElement).dataset.sec;
+    h.after(a);
+  });
   irA(0, true);
   estadoSecciones(erroresCliente('registrar'));
+  resumenLateral();
 </script>

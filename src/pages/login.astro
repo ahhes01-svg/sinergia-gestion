@@ -49,8 +49,15 @@ const next = Astro.url.searchParams.get('next') ?? '/';
   // Transición de salida: el panel de la marca se extiende y cubre la pantalla
   function entrar(destino: string, btn: HTMLButtonElement) {
     const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // La animación completa solo en el primer ingreso del día; después se entra directo
+    let primeraDelDia = true;
+    try {
+      const hoy = new Date().toDateString();
+      primeraDelDia = localStorage.getItem('sinergia-ultimo-ingreso') !== hoy;
+      localStorage.setItem('sinergia-ultimo-ingreso', hoy);
+    } catch {}
+    if (reducido || !primeraDelDia) { location.href = destino; return; }
     try { sessionStorage.setItem('sinergia-entrada', '1'); } catch {}
-    if (reducido) { location.href = destino; return; }
     btn.removeAttribute('aria-busy');
     btn.classList.add('listo');
     btn.textContent = '✓  Listo';

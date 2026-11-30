@@ -79,11 +79,6 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
           </>);
         })}
       </nav>
-      <div class="sidebar-card">
-        <b>¿Una venta recuperada?</b>
-        <span>Registra al alumno que vuelve con su descuento.</span>
-        <a href="/ventas/nueva?tipo=recuperada" class="btn btn-sm">Registrar</a>
-      </div>
     </aside>
 
     <div class="main">
@@ -168,10 +163,20 @@ const activo = (id: string, href: string) => seccion === id || (href !== '/' && 
       const t = e.target as HTMLElement;
       if (e.key === '/' && !t.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); document.querySelector<HTMLInputElement>('.tb-search input')!.focus(); }
     });
-    document.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => tr.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('a, button, input, select')) return;
-      if (e.metaKey || e.ctrlKey) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!;
-    }));
+    // Filas que abren una ficha: también con teclado (Tab + Enter)
+    document.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => {
+      tr.tabIndex = 0;
+      const abrir = (nueva: boolean) => { if (nueva) window.open(tr.dataset.href, '_blank'); else location.href = tr.dataset.href!; };
+      tr.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a, button, input, select')) return;
+        abrir(e.metaKey || e.ctrlKey);
+      });
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === tr) abrir(e.metaKey || e.ctrlKey); });
+    });
+    // En pantallas angostas el texto del buscador se cortaba
+    const busq = document.querySelector<HTMLInputElement>('.tb-search input')!;
+    const ajustarBusqueda = () => (busq.placeholder = movil() ? 'Buscar' : 'Buscar venta, DNI o alumno…');
+    ajustarBusqueda(); addEventListener('resize', ajustarBusqueda);
     document.querySelectorAll('#tour-btn, [data-ver-tour]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); cerrar(); dispatchEvent(new Event('tour')); }));
     if (raiz.hasAttribute('data-entrada')) setTimeout(() => raiz.removeAttribute('data-entrada'), 2600);
     mostrarToastDiferido();

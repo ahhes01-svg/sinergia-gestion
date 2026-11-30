@@ -13,18 +13,25 @@ const k = d.kpi as Record<string, any>;
 const n = (x: unknown) => Number(x ?? 0);
 const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : null);
 const delta = (v: number | null) => v == null ? null : { txt: `${v >= 0 ? '+' : ''}${v.toFixed(Math.abs(v) >= 100 ? 0 : 1)}%`, sube: v >= 0 };
+// Con una base chica (menos de 10) el porcentaje exagera: se muestra la diferencia en unidades.
+const deltaCant = (a: number, b: number) => {
+  if (!b && !a) return null;
+  if (b < 10) { const d = a - b; return { txt: `${d >= 0 ? '+' : ''}${d}`, sube: d >= 0 }; }
+  return delta(pct(a, b));
+};
+const mesActual = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', month: 'long' }).format(new Date()).toLowerCase();
 const saludo = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date())); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; })();
 const esVendedor = u.rol === 'vendedor';
 
 // Indicadores clave
 const dIngresos = delta(pct(n(k.ingresos_mes), n(k.ingresos_mes_anterior)));
 const totalMod = d.porModalidad.reduce((s, x) => s + n(x.monto), 0);
-const COLORES = ['var(--serie-1)', '#00a6d2', '#ff8a1f', '#7fd8f0', '#2f5f8f'];
+const COLORES = ['var(--serie-1)', 'var(--brand-cyan)', 'var(--serie-3)', '#7fd8f0', '#2f5f8f'];
 const segmentos = d.porModalidad.slice(0, 4).map((x, i) => ({ etiqueta: x.etiqueta, pct: totalMod ? (n(x.monto) / totalMod) * 100 : 0, color: COLORES[i] }));
 
 // Gráfico anual
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
-const dAnio = delta(pct(n(k.ventas_anio), n(k.ventas_anio_anterior)));
+const dAnio = deltaCant(n(k.ventas_anio), n(k.ventas_anio_anterior));
 
 // Origen de referido
 const totalOrigen = d.porOrigen.reduce((s, x) => s + x.ventas, 0);
@@ -32,8 +39,8 @@ const origenes = d.porOrigen.slice(0, 5);
 
 // Tarjetas
 const cobranza = n(k.exigible) ? Math.min(100, (n(k.ingresos) / n(k.exigible)) * 100) : null;
-const dRec = delta(pct(n(k.recuperadas_mes), n(k.recuperadas_mes_anterior)));
-const dMes = delta(pct(n(k.ventas_mes), n(k.ventas_mes_anterior)));
+const dRec = deltaCant(n(k.recuperadas_mes), n(k.recuperadas_mes_anterior));
+const dMes = deltaCant(n(k.ventas_mes), n(k.ventas_mes_anterior));
 
 // Rendimiento de promotores
 const estadoProm = (p: any) => p.estado !== 'activo' ? { t: 'Inactivo', c: 'b-anulada' }
@@ -47,15 +54,15 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
     <!-- Bienvenida -->
     <section class="hero c8">
       <div class="hero-txt">
-        <h1>{saludo}, {u.nombre.split(' ')[0]} <span aria-hidden="true">👋</span></h1>
+        <h1>{saludo}, {u.nombre.split(' ')[0]}</h1>
         <p>{esVendedor ? 'Así van tus ventas hoy.' : 'Así va la actividad comercial del instituto.'} {fechaLarga(new Date())}.</p>
         <div class="hero-chips">
-          <span><b>{entero(k.ventas_hoy)}</b> ventas hoy</span>
-          <span><b>{entero(k.ventas_mes)}</b> en el mes</span>
+          <span><b>{entero(k.ventas_hoy)}</b> {n(k.ventas_hoy) === 1 ? 'venta' : 'ventas'} hoy</span>
+          <span><b>{entero(k.ventas_mes)}</b> en {mesActual}</span>
           <span><b>{soles(k.monto_mes)}</b> comprometidos</span>
         </div>
         <div class="hero-acc">
-          <a class="btn hero-btn" href="/ventas/nueva"><Icon name="plus" size="sm" />Registrar venta</a>
+          <a class="btn hero-btn2" href="/ventas">{esVendedor ? 'Ver mis ventas' : 'Ver ventas'}</a>
           <a class="btn hero-btn2" href="/reportes">Ver reportes</a>
         </div>
       </div>
@@ -74,12 +81,12 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
 
     <!-- Indicadores clave -->
     <section class="panel card c4">
-      <header class="card-head"><h2>Indicadores clave</h2><a href="/pagos?estado=pagado" class="ico-btn" title="Ver pagos"><Icon name="ellipsis-vertical" size="sm" /></a></header>
-      <p class="muted small">Ingresos cobrados</p>
-      <div class="big">{soles(k.ingresos)} {dIngresos && <span class:list={['pill', dIngresos.sube ? 'up' : 'down']}>{dIngresos.txt}</span>}</div>
-      <p class="muted small" style="margin-top:2px">{soles(k.ingresos_mes)} este mes</p>
+      <header class="card-head"><h2>Indicadores clave</h2><a href="/pagos?estado=pagado" class="ico-btn" title="Ver pagos" aria-label="Ver pagos"><Icon name="ellipsis-vertical" size="sm" /></a></header>
+      <p class="muted small">Cobrado en {mesActual}</p>
+      <div class="big">{soles(k.ingresos_mes)} {dIngresos && <span class:list={['pill', dIngresos.sube ? 'up' : 'down']} title="Frente al mes anterior">{dIngresos.txt}</span>}</div>
+      <p class="muted small" style="margin-top:2px">{soles(k.ingresos)} cobrado en total</p>
       <div class="segbar">{segmentos.map((s) => <span style={`width:${Math.max(s.pct, 3)}%;background:${s.color}`} title={`${s.etiqueta}: ${s.pct.toFixed(0)}%`}></span>)}{!segmentos.length && <span style="width:100%;background:var(--fill)"></span>}</div>
-      <ul class="leyenda">{segmentos.map((s) => <li><i style={`background:${s.color}`}></i>{s.etiqueta.toLowerCase().replace(/^./, (c: string) => c.toUpperCase())}</li>)}</ul>
+      <ul class="leyenda">{segmentos.map((s) => <li><i style={`background:${s.color}`}></i>{s.etiqueta.toLowerCase().replace(/^./, (c: string) => c.toUpperCase())} <b class="tnum">{s.pct.toFixed(0)}%</b></li>)}</ul>
       <p class="muted small" style="margin-top:auto">Distribución del monto vendido por modalidad (12 meses).</p>
     </section>
 
@@ -132,7 +139,7 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
 
     <!-- Promotores / programas -->
     <section class="panel card c4">
-      <header class="card-head"><h2>{esVendedor ? 'Mis programas' : 'Rendimiento de promotores'}</h2><a href={esVendedor ? '/reportes' : '/promotores'} class="ico-btn" title="Ver todo"><Icon name="ellipsis-vertical" size="sm" /></a></header>
+      <header class="card-head"><h2>{esVendedor ? 'Mis programas' : 'Rendimiento de promotores'}</h2><a href={esVendedor ? '/reportes' : '/promotores'} class="ico-btn" title="Ver todo" aria-label="Ver todo"><Icon name="ellipsis-vertical" size="sm" /></a></header>
       <ul class="personas">
         {esVendedor ? d.porPrograma.slice(0, 5).map((p, i) => (
           <li><span class="avatar sq" style={`background:${COLORES[i % 5]}`}>{p.etiqueta.slice(0, 2)}</span><div><b>{p.etiqueta}</b><small>{soles(p.monto)}</small></div><span class="badge plain b-registrada">{p.ventas} venta{p.ventas === 1 ? '' : 's'}</span></li>
@@ -160,7 +167,7 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
                 <td><div class="cell-main">{r.alumno}</div><div class="cell-sub tnum">DNI {r.dni}</div></td>
                 <td class="hide-sm">{r.programa ? <span class="chip">{r.programa}</span> : '—'}</td>
                 <td class="right tnum nowrap">{soles(r.monto_total)}</td>
-                <td><div class="avance"><span class="barra"><i style={`width:${r.avance}%;background:${r.avance >= 75 ? 'var(--serie-1)' : r.avance >= 35 ? 'var(--brand-cyan)' : '#ff8a1f'}`}></i></span><b class="tnum">{r.avance}%</b></div></td>
+                <td><div class="avance"><span class="barra"><i style={`width:${r.avance}%;background:${r.avance >= 75 ? 'var(--serie-1)' : r.avance >= 35 ? 'var(--brand-cyan)' : 'var(--serie-3)'}`}></i></span><b class="tnum">{r.avance}%</b></div></td>
                 <td><EstadoBadge estado={r.estado} /></td>
               </tr>
             ))}
@@ -289,5 +296,16 @@ const tabla = (d.tabla as any[]).map((r: any) => ({ ...r, avance: n(r.monto_tota
   .tabla-card .btn-icon:disabled { opacity: .35; }
 
   @media (max-width: 1200px) { .c8, .c4 { grid-column: span 12; } .stat.c4 { grid-column: span 4; } }
+  .leyenda b { font-weight: 600; color: var(--ink-900); }
   @media (max-width: 900px) { .stat.c4 { grid-column: span 12; } .hero-art { display: none; } .dash { gap: 16px; } .mini-search input { width: 150px; } }
+  /* En el celular el saludo no debe ocupar toda la primera pantalla */
+  @media (max-width: 560px) {
+    .hero { min-height: 0; padding: 20px; }
+    .hero h1 { font-size: 22px; }
+    .hero p { font-size: 13.5px; }
+    .hero-chips { margin-top: 12px; }
+    .hero-chips span { padding: 5px 10px; font-size: 12.5px; }
+    .hero-acc { padding-top: 14px; }
+    .hero-acc .btn { height: 34px; }
+  }
 </style>
